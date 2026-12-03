@@ -5,7 +5,9 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start"
+    "start": "next start",
+    "prebuild": "node scripts/prepare-document-assets.mjs",
+    "predev": "node scripts/prepare-document-assets.mjs"
   },
   "dependencies": {
     "next": "15.4.9",
@@ -13,6 +15,8 @@
     "react-dom": "19.2.1",
     "react-markdown": "10.1.0",
     "remark-gfm": "4.0.1",
-    "three": "0.185.1"
+    "three": "0.185.1",
+    "pdfjs-dist": "6.5.438",
+    "fflate": "0.8.3"
   }
 }
