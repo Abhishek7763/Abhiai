@@ -17,6 +17,10 @@
     "remark-gfm": "4.0.1",
     "three": "0.185.1",
     "pdfjs-dist": "6.5.438",
-    "fflate": "0.8.3"
+    "fflate": "0.8.3",
+    "tesseract.js": "6.0.1",
+    "tesseract.js-core": "6.0.0",
+    "@tesseract.js-data/eng": "1.0.0",
+    "@tesseract.js-data/hin": "1.0.0"
   }
 }
