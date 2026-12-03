@@ -259,3 +259,6 @@
 
 /* Build 11: isolated code workspace */
 .code-workspace textarea{font:13px/1.6 ui-monospace,monospace;border:1px solid #58617a;border-radius:12px;resize:vertical}.code-workspace iframe{width:100%;min-height:400px;background:white;border:0;border-radius:10px}.document-studio input[type=password]{border:1px solid #58617a;background:transparent;color:inherit;padding:12px;border-radius:10px;width:100%}
+
+/* Build 18: compact install and connectivity controls */
+.workspace .pwa-status{display:flex;align-items:center;gap:6px;justify-content:center;flex-wrap:wrap;color:var(--muted);font-size:11px}.workspace .pwa-status button{padding:4px 8px;font-size:11px;border-radius:999px;min-height:28px}.online-dot,.offline-dot{width:7px;height:7px;border-radius:50%;display:inline-block;background:#22c55e}.offline-dot{background:#f59e0b}
