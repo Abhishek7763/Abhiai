@@ -1,1 +1,1 @@
-export default function manifest(){return {name:'AbhiAI',short_name:'AbhiAI',start_url:'/',display:'standalone',background_color:'#ffffff',theme_color:'#071634',icons:[{src:'/icon.svg?v=07c',sizes:'any',type:'image/svg+xml',purpose:'any'}]}}
+export default function manifest(){return {name:'AbhiAI',short_name:'AbhiAI',id:'/',scope:'/',start_url:'/',display:'standalone',display_override:['standalone','minimal-ui'],background_color:'#ffffff',theme_color:'#071634',icons:[{src:'/icon.svg?v=07c',sizes:'any',type:'image/svg+xml',purpose:'any'}]}}
