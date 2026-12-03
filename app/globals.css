@@ -148,3 +148,10 @@
 .workspace .jump-latest{position:sticky;bottom:190px;z-index:2}
 @media(max-width:640px){.formatted-message th,.formatted-message td{padding:8px 10px}.workspace .jump-latest{bottom:210px}}
 @media(prefers-reduced-motion:reduce){.workspace .thinking-indicator i{animation:none}}
+
+/* Build 06: bounded local attachment previews */
+.workspace .image-previews{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0;max-width:100%}
+.workspace .image-previews img{width:clamp(74px,18vw,144px);height:clamp(74px,18vw,144px);object-fit:contain;background:var(--canvas);border:1px solid var(--edge);border-radius:12px}
+.workspace .draft-previews{flex-basis:100%}
+.workspace .draft-previews figure{position:relative;margin:0}
+.workspace .draft-previews figure button{position:absolute;right:4px;top:4px;background:var(--surface);color:var(--ink);border:1px solid var(--edge);border-radius:50%;width:32px;height:32px;padding:0}
