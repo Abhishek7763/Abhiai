@@ -1,0 +1,9 @@
+'use client';
+import {useEffect,useState} from 'react';
+import {MEMORY_KEY,parseMemory} from '../../lib/personal-memory.mjs';
+export default function Memory(){
+ const [notes,setNotes]=useState([]),[draft,setDraft]=useState(''),[error,setError]=useState(''),[ready,setReady]=useState(false);
+ useEffect(()=>{try{setNotes(parseMemory(localStorage.getItem(MEMORY_KEY)));setReady(true)}catch{setError('Local memory unavailable')}},[]);
+ function persist(next){try{localStorage.setItem(MEMORY_KEY,JSON.stringify(next));setNotes(next);setError('');return true}catch{setError('Could not save memory');return false}}
+ return <main className="studio-shell document-studio"><header><a href="/">← AbhiAI Chat</a><span className="studio-pill">Your control</span></header><h1>Personal Memory</h1><p>Save preferences you explicitly choose. Notes stay in this browser until you choose Use memory in a private chat. Do not store passwords, API keys, or confidential details. These notes are not encrypted.</p><section className="studio-controls"><label>Add a preference<textarea maxLength={400} value={draft} onChange={e=>setDraft(e.target.value)} placeholder="Example: Explain technical concepts in Hindi."/></label><small>{notes.length} / 12 notes</small><button disabled={!ready||!draft.trim()||notes.length>=12} onClick={()=>{if(persist([...notes,draft.trim()]))setDraft('')}}>Save note</button>{error&&<p role="alert">{error}</p>}{notes.map((note,i)=><article key={i}><p>{note}</p><button onClick={()=>persist(notes.filter((_,j)=>i!==j))}>Remove</button></article>)}<button disabled={!notes.length} onClick={()=>{if(confirm('Clear all saved preferences?'))persist([])}}>Clear all notes</button></section><footer>Removing notes does not erase messages previously sent to an AI provider. Chat history and preference memory are separate.</footer></main>
+}
