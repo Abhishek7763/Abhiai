@@ -10,11 +10,11 @@ export default function StructureFlow({light=false}){
   if(!node||!element)return;
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
   const mobile=window.matchMedia('(max-width: 767px)').matches;
-  let disposed=false,frame=0,renderer,geometry,material,observer,scene,camera,particles,last=0;
+  let disposed=false,contextLost=false,frame=0,renderer,geometry,material,observer,scene,camera,particles,last=0;
   const pause=()=>{if(frame){cancelAnimationFrame(frame);frame=0}};
   const tick=(now)=>{
    frame=0;
-   if(disposed||document.hidden||reduced.matches||!renderer)return;
+   if(disposed||contextLost||document.hidden||reduced.matches||!renderer)return;
    const interval=mobile?1000/30:1000/60;
    if(!last||now-last>=interval-2){
     const steps=last?Math.min((now-last)/16.667,3):1;
@@ -30,10 +30,10 @@ export default function StructureFlow({light=false}){
    }
    frame=requestAnimationFrame(tick);
   };
-  const resume=()=>{pause();last=0;if(!disposed&&!document.hidden&&!reduced.matches&&renderer)frame=requestAnimationFrame(tick)};
+  const resume=()=>{pause();last=0;if(!disposed&&!contextLost&&!document.hidden&&!reduced.matches&&renderer)frame=requestAnimationFrame(tick)};
   const resize=()=>{if(!renderer)return;const {width,height}=node.getBoundingClientRect();if(!width||!height)return;camera.aspect=width/height;camera.updateProjectionMatrix();renderer.setSize(width,height,false)};
-  const lost=e=>{e.preventDefault();pause();element.style.visibility='hidden'};
-  const restored=()=>{element.style.visibility='';resize();resume()};
+  const lost=e=>{e.preventDefault();contextLost=true;pause();element.style.visibility='hidden'};
+  const restored=()=>{contextLost=false;element.style.visibility='';resize();resume()};
   document.addEventListener('visibilitychange',resume);
   reduced.addEventListener('change',resume);
   element.addEventListener('webglcontextlost',lost);
