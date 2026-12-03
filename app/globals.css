@@ -177,3 +177,64 @@
 .studio-controls .studio-download{background:#8bb2ff;color:#101b31;border-color:transparent;font-weight:650}
 .studio-shell footer{line-height:1.5}
 @media(max-width:680px){.studio-shell{padding:16px}.studio-grid{grid-template-columns:1fr}.studio-preview canvas{max-height:45dvh}}
+
+/* Build 07B: restore the September AbhiAI identity and compact composer.
+   Original source: components/chat-application.tsx, app/globals.css,
+   app/mobile-chat-polish.css in the supplied AbhiAI-main.zip. */
+.workspace{--canvas:#09090b;--surface:#18181b;--edge:#27272a;--muted:#a1a1aa;--ink:#fafafa;--accent:#146bff;--composer-action:#f4f4f5;--composer-action-ink:#18181b;background:var(--canvas)}
+.workspace.light{--canvas:#fff;--surface:#fff;--edge:#e4e4e7;--muted:#71717a;--ink:#18181b;--accent:#146bff;--composer-action:#18181b;--composer-action-ink:#fff;background:var(--canvas)}
+.workspace .brand-lockup{gap:6px;letter-spacing:-.045em;font-weight:700}
+.workspace .brand-lockup span{color:#146bff;margin-left:-6px}
+.workspace .brand-lockup img{object-fit:contain;filter:none}
+.workspace .original-hero{gap:10px;min-height:0}
+.workspace .original-hero .brand-hero{font-size:clamp(32px,5vw,40px);margin-bottom:8px}
+.workspace .original-hero h1{font-size:clamp(22px,4vw,30px);font-weight:700;letter-spacing:-.035em}
+.workspace .original-hero .suggestions{max-width:640px;margin-top:12px}
+.workspace .original-hero .suggestions button{min-height:54px;font-size:13px;padding:12px 14px;gap:10px}
+.workspace .original-hero .suggestion-icon{background:#146bff15;color:#146bff}
+.workspace .original-composer-shell{position:sticky;bottom:0;z-index:2;align-self:center;width:100%;max-width:100%;padding:4px 2px max(5px,env(safe-area-inset-bottom));background:linear-gradient(to top,var(--canvas) 80%,transparent)}
+.workspace .composer-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:0 4px 6px}
+.workspace .composer-toolbar>small{margin-left:auto;font-size:11px;color:var(--muted)}
+.workspace .composer-toolbar .web-pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:5px 10px;font-size:12px;line-height:1.2;min-height:28px;background:var(--surface);border:1px solid var(--edge);color:var(--muted)}
+.workspace .composer-toolbar .web-pill.active{background:#2563eb;border-color:#2563eb;color:#fff}
+.workspace .composer-toolbar .search-switch{font-size:12px;display:flex;align-items:center;gap:4px;color:var(--muted)}
+.workspace .original-composer{display:flex;flex-direction:column;position:relative;bottom:auto;width:100%;max-width:100%;padding:4px;border-radius:1.3rem;box-shadow:0 10px 32px #0003;background:var(--surface);border:1px solid var(--edge)}
+.workspace.light .original-composer{box-shadow:0 8px 28px rgba(24,24,27,.06)}
+.workspace .original-composer:focus-within{border-color:#60a5fa77;box-shadow:0 0 0 2px #3b82f622,0 8px 28px #0001}
+.workspace .composer-row{display:flex;align-items:flex-end;gap:3px;min-width:0}
+.workspace .composer-row textarea{width:auto;min-width:0;flex:1;min-height:34px;max-height:128px;height:34px;padding:7px 6px;line-height:1.35rem;font-size:15px;resize:none;overflow-y:auto;border:0;background:transparent;outline:none}
+.workspace .composer-row textarea:focus-visible{outline:none}
+.workspace .composer-row .composer-icon,.workspace .composer-row .orbit-action{flex:0 0 36px;width:36px;height:36px;border:0;border-radius:50%;display:flex;align-items:center;justify-content:center;padding:0;margin:0 0 1px;transition:background .15s,transform .2s;color:var(--muted);background:transparent}
+.workspace .composer-row .composer-icon:hover{background:#80808018;color:var(--ink)}
+.workspace .composer-row .orbit-action{position:relative;isolation:isolate;color:var(--composer-action-ink);background:var(--composer-action)}
+.workspace .composer-row .orbit-action:disabled{opacity:.4}
+.workspace .composer-row .orbit-action svg{transition:transform 220ms ease}
+.workspace .composer-row .orbit-action:not(:disabled):active svg{transform:translate(1px,-1px) rotate(-8deg)}
+/* The original 2.15-second send/stop orbit, with identical gradient and mask. */
+.workspace .composer-row .orbit-action:not(:disabled)::before{
+  content:"";position:absolute;inset:-2px;border-radius:9999px;padding:1px;
+  background:conic-gradient(from 0deg,transparent 0deg,transparent 205deg,rgba(59,130,246,.2) 235deg,rgba(99,102,241,.85) 285deg,rgba(34,211,238,.5) 325deg,transparent 360deg);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none;animation:abhiai-action-orbit 2.15s linear infinite
+}
+@keyframes abhiai-action-orbit{to{transform:rotate(360deg)}}
+.workspace .original-composer .draft-previews{padding:4px 7px;border-bottom:1px solid var(--edge)}
+.workspace .composer-error{font-size:12px;margin:6px 4px;overflow-wrap:anywhere}
+.workspace .original-disclaimer{font-size:10px;line-height:1.4}
+.workspace .message.user{background:#f4f4f5;color:#18181b;border-radius:24px 24px 5px 24px;border:0}
+.workspace.light .message.user{background:#18181b;color:#fff}
+.workspace .message.user>button{color:inherit;border-color:currentColor}
+.workspace .jump-latest{bottom:110px}
+@media(max-width:640px){
+ .workspace main{padding:0 10px max(5px,env(safe-area-inset-bottom));gap:8px}
+ .workspace .original-hero{padding:18px 2px 12px;justify-content:center}
+ .workspace .original-hero .brand-hero img{width:56px;height:51px}
+ .workspace .original-hero .suggestions{grid-template-columns:1fr;gap:7px}
+ .workspace .original-hero .suggestions button{min-height:42px;padding:8px 10px;font-size:12px}
+ .workspace .original-composer-shell{padding-left:0;padding-right:0}
+ .workspace .original-composer{border-radius:1.45rem;padding:4px}
+ .workspace .composer-row .composer-icon,.workspace .composer-row .orbit-action{width:36px;height:36px;flex-basis:36px}
+ .workspace .composer-row textarea{font-size:16px;line-height:1.3rem;min-height:34px;max-height:108px}
+ .workspace .original-disclaimer{font-size:9px}
+}
+@media(prefers-reduced-motion:reduce){.workspace .composer-row .orbit-action:not(:disabled)::before{animation:none}.workspace .composer-row .orbit-action svg{transition:none}}
