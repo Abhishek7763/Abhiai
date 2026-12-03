@@ -42,3 +42,30 @@ test('streaming gateway sends the same identity',async()=>{
   for await(const delta of streamChat(messages,{env:freeEnv,request})) output+=delta;
   assert.equal(output,'Mock response');
 });
+
+test('streaming retries only eligible free models before first output',async()=>{
+  const calls=[];
+  const env={OPENROUTER_API_KEY:'test',OPENROUTER_MODEL:'stream-primary:free',OPENROUTER_FALLBACK_MODELS:'paid,stream-secondary:free'};
+  const request=async(url,opts)=>{
+    calls.push(JSON.parse(opts.body).model);
+    if(calls.length===1)return new Response(null,{status:429});
+    return new Response('data: '+JSON.stringify({choices:[{delta:{content:'fallback'}}]})+'\n\ndata: [DONE]\n\n');
+  };
+  let output='';
+  for await(const delta of streamChat(messages,{env,request}))output+=delta;
+  assert.equal(output,'fallback');
+  assert.deepEqual(calls,['stream-primary:free','stream-secondary:free']);
+});
+
+test('streaming never silently switches models after emitting text',async()=>{
+  const calls=[];
+  const env={OPENROUTER_API_KEY:'test',OPENROUTER_MODEL:'partial:free',OPENROUTER_FALLBACK_MODELS:'other:free'};
+  const request=async(url,opts)=>{
+    calls.push(JSON.parse(opts.body).model);
+    return new Response('data: '+JSON.stringify({choices:[{delta:{content:'partial'}}]})+'\n\ndata: '+JSON.stringify({error:{message:'interrupted'}})+'\n\n');
+  };
+  let output='';
+  await assert.rejects(async()=>{for await(const delta of streamChat(messages,{env,request}))output+=delta;});
+  assert.equal(output,'partial');
+  assert.deepEqual(calls,['partial:free']);
+});
