@@ -238,3 +238,10 @@
  .workspace .original-disclaimer{font-size:9px}
 }
 @media(prefers-reduced-motion:reduce){.workspace .composer-row .orbit-action:not(:disabled)::before{animation:none}.workspace .composer-row .orbit-action svg{transition:none}}
+
+/* Original Structure Flow: background only, never intercept chat input. */
+.workspace{isolation:isolate;position:relative}
+.workspace .structure-flow-restored{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;opacity:.76;mask-image:linear-gradient(to bottom,transparent 12%,#000 48%);-webkit-mask-image:linear-gradient(to bottom,transparent 12%,#000 48%);background:radial-gradient(ellipse 80% 60% at 50% 0%,#3b82f608,transparent)}
+.workspace .structure-flow-restored canvas{display:block;width:100%;height:100%;pointer-events:none}
+.workspace .brand-lockup img{object-fit:contain}
+@media(prefers-reduced-motion:reduce){.workspace .structure-flow-restored canvas{display:none}}
