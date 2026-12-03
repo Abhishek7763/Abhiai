@@ -1,5 +1,5 @@
 import {adminSessionAuthorized} from '../../../lib/admin-auth.mjs';
-import {allowPreviewRequest} from '../../../lib/preview-limit.mjs';
+import {allowAdminRequest} from '../../../lib/preview-limit.mjs';
 import {researchQueries,collectSources,evidencePrompt} from '../../../lib/research.mjs';
 import {runtimeEnv} from '../../../lib/provider-store.mjs';
 import {discoverFreeEnv} from '../../../lib/free-model-catalog.mjs';
@@ -9,7 +9,7 @@ export const maxDuration=60;
 const reply=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 export async function POST(req){
  if(!adminSessionAuthorized(req))return reply({error:'Admin login required'},401);
- if(!allowPreviewRequest())return reply({error:'Too many requests'},429);
+ if(!allowAdminRequest())return reply({error:'Too many requests'},429);
  let payload,queries;
  try{
   if(!req.headers.get('content-type')?.startsWith('application/json'))return reply({error:'JSON required'},415);
