@@ -155,3 +155,25 @@
 .workspace .draft-previews{flex-basis:100%}
 .workspace .draft-previews figure{position:relative;margin:0}
 .workspace .draft-previews figure button{position:absolute;right:4px;top:4px;background:var(--surface);color:var(--ink);border:1px solid var(--edge);border-radius:50%;width:32px;height:32px;padding:0}
+
+/* Build 07: local image studio */
+.studio-shell{max-width:1100px;gap:14px;padding:24px;min-height:100dvh}
+.studio-shell a{color:#a9c7ff;text-decoration:none}
+.studio-shell h1{margin:12px 0 0;letter-spacing:-.04em}
+.studio-shell>p{margin:0;line-height:1.55}
+.studio-pill{font-size:12px;border:1px solid #ffffff26;border-radius:999px;padding:6px 10px}
+.studio-upload{display:flex;flex-wrap:wrap;align-items:center;gap:12px;border:1px dashed #7b8bb0;border-radius:16px;padding:16px;max-width:100%;overflow:hidden}
+.studio-upload input{max-width:100%;font:inherit}
+.studio-grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(240px,1fr);gap:16px}
+.studio-preview,.studio-controls{border:1px solid #ffffff26;background:#161923;border-radius:18px;padding:16px;min-width:0}
+.studio-preview canvas{display:block;max-width:100%;max-height:65dvh;object-fit:contain;margin:auto;background:repeating-conic-gradient(#343742 0% 25%,#242732 0% 50%) 50%/16px 16px}
+.studio-controls{display:flex;flex-direction:column;gap:14px}
+.studio-controls h2{font-size:18px;margin:0}
+.studio-controls label{display:grid;gap:6px;font-size:14px}
+.studio-controls input[type=range]{width:100%;accent-color:#8bb2ff}
+.studio-controls select{padding:10px;background:#171d30;color:inherit;border:1px solid #58617a;border-radius:10px}
+.studio-actions{display:flex;flex-wrap:wrap;gap:8px}
+.studio-controls button{min-height:44px}
+.studio-controls .studio-download{background:#8bb2ff;color:#101b31;border-color:transparent;font-weight:650}
+.studio-shell footer{line-height:1.5}
+@media(max-width:680px){.studio-shell{padding:16px}.studio-grid{grid-template-columns:1fr}.studio-preview canvas{max-height:45dvh}}
