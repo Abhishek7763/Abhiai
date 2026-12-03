@@ -7,3 +7,6 @@ out/
 coverage/
 *.log
 *.tsbuildinfo
+
+# Build-generated browser engines and language models
+public/vendor/
