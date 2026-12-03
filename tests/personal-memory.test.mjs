@@ -1,0 +1,3 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {parseMemory,addMemoryContext} from '../lib/personal-memory.mjs';
+test('memory is bounded and rejects malformed values',()=>{assert.deepEqual(parseMemory('bad'),[]);assert.deepEqual(parseMemory(JSON.stringify([' Hindi ',null,'x'.repeat(401)])),['Hindi'])});
+test('context injection does not mutate saved messages',()=>{const m=[{role:'user',content:'Question'}];const n=addMemoryContext(m,['Hindi']);assert.equal(m[0].content,'Question');assert.match(n[0].content,/Hindi/);assert.equal(addMemoryContext([{role:'user',content:'x'.repeat(12000)}],['Hindi'])[0].content.length,12000)});
