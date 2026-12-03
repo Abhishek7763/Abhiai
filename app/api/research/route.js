@@ -1,4 +1,4 @@
-import {timingSafeEqual} from 'node:crypto';
+import {adminSessionAuthorized} from '../../../lib/admin-auth.mjs';
 import {allowPreviewRequest} from '../../../lib/preview-limit.mjs';
 import {researchQueries,collectSources,evidencePrompt} from '../../../lib/research.mjs';
 import {runtimeEnv} from '../../../lib/provider-store.mjs';
@@ -8,8 +8,7 @@ export const runtime='nodejs';
 export const maxDuration=60;
 const reply=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 export async function POST(req){
- const secret=process.env.AI_PREVIEW_TOKEN||'',a=Buffer.from(req.headers.get('authorization')||''),b=Buffer.from('Bearer '+secret);
- if(secret.length<32||a.length!==b.length||!timingSafeEqual(a,b))return reply({error:'Private preview access required'},401);
+ if(!adminSessionAuthorized(req))return reply({error:'Admin login required'},401);
  if(!allowPreviewRequest())return reply({error:'Too many requests'},429);
  let payload,queries;
  try{
