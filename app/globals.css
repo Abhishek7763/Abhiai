@@ -248,3 +248,11 @@
 
 /* Build 08: document extraction workspace; original chat layout untouched. */
 .document-studio{max-width:820px}.document-studio .studio-actions{align-items:center}.document-studio button[aria-pressed=true]{background:#8bb2ff;color:#101b31;border-color:transparent}.document-studio textarea{border:1px solid #58617a;border-radius:12px;padding:12px;min-height:220px;line-height:1.55;resize:vertical}.document-studio .studio-controls p{margin:0;overflow-wrap:anywhere}.document-studio .studio-upload{min-width:0}.document-studio .studio-actions a{padding:10px 0}
+
+/* Build 09: voice mode, separate from the original chat interface */
+.voice-shell{max-width:680px}.voice-orb{width:144px;height:144px;border-radius:50%;margin:16px auto 0;display:grid;place-items:center;position:relative;background:#18181b;border:1px solid #343e59}
+.voice-orb:before{content:"";position:absolute;inset:-5px;border-radius:50%;border:3px solid transparent;border-top-color:#60a5fa;border-right-color:#818cf8;animation:spin 2.15s linear infinite;animation-play-state:paused}
+.voice-orb.listening:before,.voice-orb.thinking:before,.voice-orb.speaking:before{animation-play-state:running}
+.voice-orb.listening{box-shadow:0 0 32px #60a5fa66}.voice-orb.speaking{box-shadow:0 0 32px #818cf866}.voice-orb img{object-fit:contain}
+.voice-status{text-align:center}.voice-form{display:grid;gap:8px;border:0;background:transparent;padding:0}.voice-shell input[type=password]{border:1px solid #58617a;background:transparent;color:inherit;padding:12px;border-radius:10px;width:100%}.voice-shell textarea{border:1px solid #58617a;border-radius:12px}.voice-thread{display:grid;gap:8px}.voice-thread .message{max-width:100%}
+@media(prefers-reduced-motion:reduce){.voice-orb:before{animation:none}}
