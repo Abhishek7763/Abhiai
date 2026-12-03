@@ -256,3 +256,6 @@
 .voice-orb.listening{box-shadow:0 0 32px #60a5fa66}.voice-orb.speaking{box-shadow:0 0 32px #818cf866}.voice-orb img{object-fit:contain}
 .voice-status{text-align:center}.voice-form{display:grid;gap:8px;border:0;background:transparent;padding:0}.voice-shell input[type=password]{border:1px solid #58617a;background:transparent;color:inherit;padding:12px;border-radius:10px;width:100%}.voice-shell textarea{border:1px solid #58617a;border-radius:12px}.voice-thread{display:grid;gap:8px}.voice-thread .message{max-width:100%}
 @media(prefers-reduced-motion:reduce){.voice-orb:before{animation:none}}
+
+/* Build 11: isolated code workspace */
+.code-workspace textarea{font:13px/1.6 ui-monospace,monospace;border:1px solid #58617a;border-radius:12px;resize:vertical}.code-workspace iframe{width:100%;min-height:400px;background:white;border:0;border-radius:10px}.document-studio input[type=password]{border:1px solid #58617a;background:transparent;color:inherit;padding:12px;border-radius:10px;width:100%}
