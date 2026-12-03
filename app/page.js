@@ -7,7 +7,7 @@ import {recentContext} from '../lib/chat-context.mjs';
 import {MEMORY_KEY,parseMemory,addMemoryContext} from '../lib/personal-memory.mjs';
 import {messageImages,hasImages,MAX_IMAGES} from '../lib/attachments.mjs';
 import {prepareImage} from '../lib/prepare-image';
-import {DOCUMENT_ACCEPT,readDocument} from '../lib/read-document';
+const DOCUMENT_ACCEPT='.pdf,.docx,.xlsx,.txt,.md,.csv,.json';
 import {listChats,saveChat,deleteChat} from '../lib/local-history';
 function ChatIcon({name,size=18}){
  const paths={
@@ -39,7 +39,7 @@ async function attachFiles(files){
   for(const f of files){
    if(pics.includes(f)){next.push(await prepareImage(f));continue}
    if(!token)throw Error('Document analysis requires private preview access; use Document Studio for local extraction');
-   const doc=await readDocument(f);
+   const {readDocument}=await import('../lib/read-document');const doc=await readDocument(f);
    const name=f.name.replace(/[\r\n]/g,' ').slice(0,120);
    sections.push('Document: '+name+'\n'+doc.details+'\n'+(doc.truncated?'[Partial extraction]\n':'')+doc.text);
    limited=limited||doc.truncated;
