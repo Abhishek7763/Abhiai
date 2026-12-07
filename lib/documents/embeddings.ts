@@ -27,7 +27,7 @@ export async function embedTexts(texts:string[]):Promise<number[][]>{
   const c=await config(); if(!c)return [];
   const response=await fetch(c.baseUrl+"/embeddings",{
     method:"POST",
-    headers:{"Content-Type":"application/json",Authorization:"Bearer "+c.apiKey},
+    headers:{"Content-Type":"application/json",apikey:c.apiKey,Authorization:"Bearer "+c.apiKey},
     body:JSON.stringify({model:c.model,input:texts}),
     cache:"no-store"
   });
