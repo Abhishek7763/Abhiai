@@ -1,6 +1,7 @@
 import "server-only";
 
 import { supabaseRest } from "../server/supabase-rest";
+import { getCurrentUser, requireAdmin } from "@/lib/supabase/auth";
 
 export type AdminModelInput = {
   providerId: string;
@@ -12,29 +13,31 @@ export type AdminModelInput = {
   enabled?: boolean;
 };
 
-export async function assertAdmin(userId?: string) {
-  if (!userId) throw new Error("Authentication required.");
-  const rows = await supabaseRest<Array<{ user_id: string; role: "admin" | "owner" }>>({
-    path: "admin_users?user_id=eq." + encodeURIComponent(userId) + "&select=user_id,role&limit=1",
-  });
-  if (!rows[0]) throw new Error("Admin access required.");
-  return rows[0];
+export async function assertAdmin() {
+  await requireAdmin();
+  const user = await getCurrentUser();
+  if (!user) throw new Error("Authentication required.");
+  return user;
 }
 
 export async function listAdminProviders() {
+  await assertAdmin();
   return supabaseRest({ path: "providers?select=*&order=created_at.desc" });
 }
 
 export async function listAdminModels() {
+  await assertAdmin();
   return supabaseRest({ path: "models?select=*&order=priority.asc,created_at.asc" });
 }
 
 export async function listAdminGroups() {
+  await assertAdmin();
   return supabaseRest({ path: "model_groups?select=*&order=created_at.asc" });
 }
 
 export async function upsertModel(input: AdminModelInput) {
-  return supabaseRest({
+  const user = await assertAdmin();
+  const result = await supabaseRest({
     path: "models",
     method: "POST",
     body: {
@@ -48,6 +51,13 @@ export async function upsertModel(input: AdminModelInput) {
     },
     prefer: "resolution=merge-duplicates,return=representation",
   });
+
+  await writeAuditLog(user.id, "model.upsert", "model", undefined, {
+    provider_id: input.providerId,
+    model_key: input.key,
+  });
+
+  return result;
 }
 
 export async function writeAuditLog(
