@@ -7,6 +7,16 @@ import { getRuntimeModels, type RuntimeModel } from "./provider-registry";
 type GroupRow = { id: string; slug: string; enabled: boolean };
 type MemberRow = { group_id: string; model_id: string; priority: number };
 type RouterSettingRow = { key: string; value: { max_retries?: number } };
+type RoutingRuleRow = {
+  id: string;
+  name: string;
+  enabled: boolean;
+  required_capabilities: string[];
+  preferred_group_id: string | null;
+  max_input_tokens: number | null;
+  max_output_tokens: number | null;
+  priority: number;
+};
 type HealthRow = {
   model_id: string;
   healthy: boolean;
@@ -47,13 +57,25 @@ export async function routeModels(
     supabaseRest<RouterSettingRow[]>({
       path: "system_settings?key=eq.router&select=key,value",
     }),
+    supabaseRest<RoutingRuleRow[]>({
+      path: "routing_rules?enabled=eq.true&select=*&order=priority.asc",
+    }),
   ]);
 
   const maxRetries = Math.max(0, Math.min(5, Number(settings[0]?.value?.max_retries ?? 2)));
   const mode = options?.mode ?? "balanced";
   const estimatedInputTokens = options?.estimatedInputTokens ?? 0;
-  const group = groups.find((g) => g.slug === preferredGroup) ??
-    groups.find((g) => g.slug === "abhi-default");
+  const defaultGroup = groups.find((g) => g.slug === "abhi-default");
+  const matchedRule = preferredGroup === "abhi-default"
+    ? routingRules.find((rule) =>
+        rule.required_capabilities.every((cap) => required.includes(cap)) &&
+        (rule.max_input_tokens == null || estimatedInputTokens <= rule.max_input_tokens)
+      )
+    : null;
+  const routedGroupId = matchedRule?.preferred_group_id ?? null;
+  const group = groups.find((g) => g.slug === preferredGroup && (!routedGroupId || g.id === routedGroupId)) ??
+    groups.find((g) => g.id === routedGroupId) ??
+    defaultGroup;
   const healthMap = new Map(health.map((h) => [h.model_id, h]));
   const modelMap = new Map(models.map((m) => [m.id, m]));
 
