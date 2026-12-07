@@ -5,40 +5,23 @@ export type ChatMessage = {
   content: string;
 };
 
-type ProviderConfig = {
+export type ProviderRuntimeConfig = {
   baseUrl: string;
   apiKey: string;
   model: string;
 };
 
-function getConfig(): ProviderConfig | null {
-  const baseUrl = process.env.ABHIAI_PROVIDER_BASE_URL?.replace(/\/$/, "");
-  const apiKey = process.env.ABHIAI_PROVIDER_API_KEY;
-  const model = process.env.ABHIAI_PROVIDER_MODEL;
+export async function streamProviderChat(
+  messages: ChatMessage[],
+  override?: ProviderRuntimeConfig,
+) {
+  const config = override ?? getEnvConfig();
 
-  if (!baseUrl || !apiKey || !model) return null;
-
-  return { baseUrl, apiKey, model };
-}
-
-/**
- * Minimal OpenAI-compatible server adapter.
- * Provider-specific adapters can be added later without changing the chat route.
- */
-export async function streamProviderChat(messages: ChatMessage[]) {
-  const config = getConfig();
-
-  if (!config) {
-    throw new Error(
-      "AI provider is not configured. Add ABHIAI_PROVIDER_BASE_URL, ABHIAI_PROVIDER_API_KEY and ABHIAI_PROVIDER_MODEL on the server."
-    );
-  }
-
-  const response = await fetch(`${config.baseUrl}/chat/completions`, {
+  const response = await fetch(config.baseUrl.replace(/\/$/, "") + "/chat/completions", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      Authorization: `Bearer ${config.apiKey}`,
+      Authorization: "Bearer " + config.apiKey,
     },
     body: JSON.stringify({
       model: config.model,
@@ -50,8 +33,22 @@ export async function streamProviderChat(messages: ChatMessage[]) {
 
   if (!response.ok || !response.body) {
     const detail = await response.text().catch(() => "");
-    throw new Error(`Provider request failed (${response.status}): ${detail.slice(0, 500)}`);
+    throw new Error("Provider request failed (" + response.status + "): " + detail.slice(0, 500));
   }
 
   return response.body;
+}
+
+function getEnvConfig(): ProviderRuntimeConfig {
+  const baseUrl = process.env.ABHIAI_PROVIDER_BASE_URL;
+  const apiKey = process.env.ABHIAI_PROVIDER_API_KEY;
+  const model = process.env.ABHIAI_PROVIDER_MODEL;
+
+  if (!baseUrl || !apiKey || !model) {
+    throw new Error(
+      "No provider is configured. Configure Supabase provider/model records or the temporary server fallback.",
+    );
+  }
+
+  return { baseUrl, apiKey, model };
 }
