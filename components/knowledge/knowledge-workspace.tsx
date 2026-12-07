@@ -15,6 +15,9 @@ export function KnowledgeWorkspace(){
   const [error,setError]=useState("");
   const [notice,setNotice]=useState("");
   const [progress,setProgress]=useState<Record<string,number>>({});
+  const [members,setMembers]=useState<any[]>([]);
+  const [memberUserId,setMemberUserId]=useState("");
+  const [memberRole,setMemberRole]=useState<"editor"|"viewer">("viewer");
   const inputRef=useRef<HTMLInputElement>(null);
 
   const load=useCallback(async()=>{
@@ -27,6 +30,9 @@ export function KnowledgeWorkspace(){
   },[workspaceId]);
 
   useEffect(()=>{load().catch(()=>setError("Could not load knowledge workspace."));},[load]);
+  useEffect(()=>{if(!workspaceId)return;fetch("/api/knowledge/workspaces/"+workspaceId+"/members",{cache:"no-store"}).then(r=>r.json()).then(d=>{if(Array.isArray(d.members))setMembers(d.members)}).catch(()=>undefined)},[workspaceId]);
+
+  async function addMember(){if(!workspaceId||!memberUserId.trim())return;const r=await fetch("/api/knowledge/workspaces/"+workspaceId+"/members",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({userId:memberUserId.trim(),role:memberRole})});const d=await r.json();if(!r.ok){setError(d.error??"Could not add member.");return;}setMembers(x=>[...x,d.member]);setMemberUserId("");setNotice("Member added.");}
 
   async function createWorkspace(){
     const name=window.prompt("Workspace name"); if(!name?.trim())return;
@@ -82,6 +88,7 @@ export function KnowledgeWorkspace(){
         <ResumableKnowledgeUpload workspaceId={workspaceId||null} onComplete={()=>load()} onProgress={(name,percent)=>setProgress(p=>({...p,[name]:percent}))}/>
         <input ref={inputRef} type="file" multiple className="hidden" onChange={e=>e.target.files&&upload(e.target.files)} accept=".pdf,.doc,.docx,.txt,.md,.markdown,.csv,.xls,.xlsx,.ppt,.pptx,.json,.xml,.html,.htm,.png,.jpg,.jpeg,.webp,.gif"/>
       </section>
+      <section className="mt-5 rounded-2xl border border-white/10 bg-white/[0.02] p-4"><div className="flex flex-wrap items-center gap-2"><span className="text-xs text-white/40">Workspace members</span><input value={memberUserId} onChange={e=>setMemberUserId(e.target.value)} placeholder="User UUID" className="min-w-64 rounded-lg border border-white/10 bg-black px-3 py-2 text-xs"/><select value={memberRole} onChange={e=>setMemberRole(e.target.value as "editor"|"viewer")} className="rounded-lg border border-white/10 bg-black px-3 py-2 text-xs"><option value="viewer">Viewer</option><option value="editor">Editor</option></select><button onClick={addMember} className="rounded-lg bg-white px-3 py-2 text-xs text-black">Add</button></div><div className="mt-3 flex flex-wrap gap-2">{members.map(m=><span key={m.user_id} className="rounded-full border border-white/10 px-2 py-1 text-[11px] text-white/45">{m.user_id} · {m.role}</span>)}</div></section>
       <div onDragOver={e=>{e.preventDefault();setDrag(true)}} onDragLeave={()=>setDrag(false)} onDrop={e=>{e.preventDefault();setDrag(false);upload(e.dataTransfer.files)}} className={"mt-5 rounded-3xl border border-dashed p-10 text-center "+(drag?"border-white/50 bg-white/5":"border-white/10 bg-white/[0.02]")}>
         <p className="font-medium">Drop multiple documents here</p><p className="mt-1 text-sm text-white/35">PDF, Word, Excel, PowerPoint, text, data and images · 50 MB/file</p>
       </div>
