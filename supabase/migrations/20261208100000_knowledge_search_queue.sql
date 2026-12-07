@@ -39,7 +39,7 @@ create index if not exists ingestion_queue_ready_idx
 create or replace function public.claim_document_ingestion_job(worker_id text)
 returns table(queue_id uuid,job_id uuid,document_id uuid,owner_id uuid,attempts integer)
 language plpgsql
-stable
+volatile
 security invoker
 set search_path=public
 as $$
