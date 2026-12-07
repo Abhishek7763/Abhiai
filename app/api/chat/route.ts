@@ -53,8 +53,16 @@ export async function POST(request: NextRequest) {
       return Response.json({ error: "Authentication required." }, { status: 401 });
     }
 
+    const contentLength = Number(request.headers.get("content-length") ?? 0);
+    if (contentLength > 1_000_000) {
+      return Response.json({ error: "Request payload is too large." }, { status: 413 });
+    }
+
     const body = await request.json();
     const input = typeof body?.message === "string" ? body.message.trim() : "";
+    if (input.length > 100_000) {
+      return Response.json({ error: "Message is too long." }, { status: 413 });
+    }
     const conversationId =
       typeof body?.conversationId === "string" ? body.conversationId : "";
 
