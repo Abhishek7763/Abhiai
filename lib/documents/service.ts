@@ -100,9 +100,19 @@ export async function createKnowledgeDownloadUrl(id:string){
   const {data,error}=await supabase.from("knowledge_documents").select("storage_path").eq("id",id).maybeSingle();
   if(error) throw new Error(error.message);
   if(!data) throw new Error("Document not found.");
-  const url=await supabase.storage.from(BUCKET).createSignedUrl(data.storage_path,300);
-  if(url.error) throw new Error(url.error.message);
-  return url.data.signedUrl;
+  const serviceUrl=process.env.SUPABASE_URL?.replace(/\/$/,"");
+  const serviceKey=process.env.SUPABASE_SECRET_KEY??process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if(!serviceUrl||!serviceKey) throw new Error("Supabase server configuration is missing.");
+  const response=await fetch(serviceUrl+"/storage/v1/object/sign/"+BUCKET+"/"+data.storage_path,{
+    method:"POST",
+    headers:{apikey:serviceKey,Authorization:"Bearer "+serviceKey,"Content-Type":"application/json"},
+    body:JSON.stringify({expiresIn:300}),
+    cache:"no-store"
+  });
+  if(!response.ok) throw new Error("Unable to create document download URL.");
+  const json=await response.json() as {signedURL?:string};
+  if(!json.signedURL) throw new Error("Storage did not return a signed URL.");
+  return serviceUrl+"/storage/v1"+json.signedURL;
 }
 
 export async function listDocumentLogs(id:string){
