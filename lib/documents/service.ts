@@ -4,7 +4,7 @@ import { chunkDocument } from "./chunker";
 import { detectDocument } from "./detector";
 import { parseDocument } from "./parser";
 import { embedTexts } from "./embeddings";
-import { createIngestionJob, logDocumentStage, updateIngestionJob } from "./jobs";
+import { createIngestionJob, enqueueIngestionJob, logDocumentStage, updateIngestionJob } from "./jobs";
 
 const BUCKET="abhiai-documents";
 
