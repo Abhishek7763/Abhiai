@@ -1,6 +1,7 @@
 import "server-only";
 
 import { createClient } from "./server";
+import { supabaseRest } from "@/lib/server/supabase-rest";
 
 export async function getCurrentUser() {
   const supabase = await createClient();
@@ -23,16 +24,26 @@ export async function requireUser() {
 }
 
 export async function requireAdmin() {
+  const user = await getCurrentUser();
+  if (!user) throw new Error("Authentication required.");
+
   const claims = await getCurrentClaims();
   const metadata = claims?.app_metadata;
-  const role =
+  const claimRole =
     metadata && typeof metadata === "object"
       ? (metadata as Record<string, unknown>).role
       : null;
 
-  if (role !== "admin" && role !== "owner") {
-    throw new Error("Admin access required.");
+  if (claimRole === "admin" || claimRole === "owner") {
+    return { user, claims, role: claimRole };
   }
 
-  return { claims, role };
+  const rows = await supabaseRest<Array<{ user_id: string; role: "admin" | "owner" }>>({
+    path: "admin_users?user_id=eq." + encodeURIComponent(user.id) + "&select=user_id,role&limit=1",
+  });
+
+  const row = rows[0];
+  if (!row) throw new Error("Admin access required.");
+
+  return { user, claims, role: row.role };
 }
