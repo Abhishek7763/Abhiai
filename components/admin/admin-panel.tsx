@@ -76,6 +76,7 @@ export function AdminPanel({ email }: { email: string }) {
           <GroupForm onCreate={create} />
           <GroupMemberForm groups={data.groups} models={modelOptions} onCreate={create} />
           <RoutingForm groups={data.groups} onCreate={create} />
+          <HealthForm models={modelOptions} onCreate={create} />
         </div>
 
         <section className="mt-8 grid gap-5 lg:grid-cols-2">
@@ -128,6 +129,11 @@ function GroupMemberForm({groups,models,onCreate}:{groups:any[];models:any[];onC
 function RoutingForm({groups,onCreate}:{groups:any[];onCreate:(r:string,v:any)=>void}) {
   const [name,setName]=useState("");const [groupId,setGroupId]=useState("");const [caps,setCaps]=useState("");
   return <Card title="Add routing rule"><div className="space-y-2"><Input value={name} onChange={setName} placeholder="Coding requests" /><select value={groupId} onChange={e=>setGroupId(e.target.value)} className="w-full rounded-xl border border-white/10 bg-black px-3 py-2 text-sm"><option value="">Preferred group</option>{groups.map(g=><option key={g.id} value={g.id}>{g.label}</option>)}</select><Input value={caps} onChange={setCaps} placeholder="coding,tools" /><button onClick={()=>onCreate("routing_rule",{name,preferredGroupId:groupId||null,requiredCapabilities:caps.split(",").map(x=>x.trim()).filter(Boolean)})} className="rounded-xl bg-white px-4 py-2 text-sm text-black">Create rule</button></div></Card>;
+}
+
+function HealthForm({models,onCreate}:{models:any[];onCreate:(r:string,v:any)=>void}) {
+  const [modelId,setModelId]=useState(""); const [healthy,setHealthy]=useState("true"); const [latencyMs,setLatencyMs]=useState(""); const [errorRate,setErrorRate]=useState("0");
+  return <Card title="Update model health"><div className="space-y-2"><select value={modelId} onChange={e=>setModelId(e.target.value)} className="w-full rounded-xl border border-white/10 bg-black px-3 py-2 text-sm"><option value="">Select model</option>{models.map(m=><option key={m.id} value={m.id}>{m.label}</option>)}</select><select value={healthy} onChange={e=>setHealthy(e.target.value)} className="w-full rounded-xl border border-white/10 bg-black px-3 py-2 text-sm"><option value="true">Healthy</option><option value="false">Unhealthy</option></select><Input value={latencyMs} onChange={setLatencyMs} placeholder="Latency ms" /><Input value={errorRate} onChange={setErrorRate} placeholder="Error rate 0–1" /><button onClick={()=>onCreate("health",{modelId,healthy:healthy==="true",latencyMs:latencyMs?Number(latencyMs):null,errorRate:Number(errorRate)})} className="rounded-xl bg-white px-4 py-2 text-sm text-black">Save health</button></div></Card>;
 }
 
 function DataCard({title,items,render}:{title:string;items:any[];render:(x:any)=>string}) {
