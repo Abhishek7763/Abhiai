@@ -25,6 +25,23 @@ export async function parseDocument(buffer: Buffer, detection: DocumentDetection
     ocrConfig: { preserveLayout: true },
   } as never);
   const rendered = await ast.to("text", { includeImages:true, textConfig:{ preserveLayout:true, renderNotes:true } } as never);
+  const tables: Array<{ title?: string; rows: unknown[][] }> = [];
+  const walk = (nodes: any[]) => {
+    for (const node of nodes ?? []) {
+      if (node?.type === "table") {
+        const rows = (node.content ?? node.children ?? [])
+          .filter((r: any) => r?.type === "row")
+          .map((r: any) => (r.content ?? r.children ?? [])
+            .filter((cell: any) => cell?.type === "cell")
+            .map((cell: any) => String(cell.text ?? cell.content ?? "")));
+        if (rows.length) tables.push({ title: node.metadata?.title, rows });
+      }
+      if (Array.isArray(node?.content)) walk(node.content);
+      if (Array.isArray(node?.children)) walk(node.children);
+    }
+  };
+  walk(Array.isArray((ast as any).content) ? (ast as any).content : []);
+
   const rawAttachments = Array.isArray((ast as any).attachments) ? (ast as any).attachments : [];
   const attachments = rawAttachments.map((a:any)=>({
     name:String(a.name ?? "attachment"), mimeType:String(a.mimeType ?? "application/octet-stream"),
@@ -36,6 +53,6 @@ export async function parseDocument(buffer: Buffer, detection: DocumentDetection
   return {
     text:String((rendered as any).value ?? ""),
     metadata:{ parser:"officeparser", type:detection.type, title:(ast as any).metadata?.title ?? null, author:(ast as any).metadata?.author ?? null, pageCount:(ast as any).pages?.length ?? null },
-    tables:[], attachments, warnings,
+    tables, attachments, warnings,
   };
 }
