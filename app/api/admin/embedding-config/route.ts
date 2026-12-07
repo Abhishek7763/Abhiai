@@ -5,7 +5,19 @@ import { requireAdmin } from "@/lib/supabase/auth";
 
 export async function GET(){try{await requireAdmin();return NextResponse.json({configs:await listEmbeddingConfigs()});}catch(error){return NextResponse.json({error:error instanceof Error?error.message:"Admin access denied."},{status:403});}}
 export async function POST(request:NextRequest){
-  try{await requireAdmin();const body=await request.json();if(body.action==="health"){\n    const config=await getEmbeddingConfig();\n    if(!config) throw new Error("Embedding provider is not configured on the server.");\n    const started=Date.now();\n    const response=await fetch(config.baseUrl+"/embeddings",{method:"POST",headers:{"Content-Type":"application/json",apikey:config.apiKey,Authorization:"Bearer "+config.apiKey},body:JSON.stringify({model:config.model,input:["AbhiAI embedding health check"]}),cache:"no-store"});\n    if(!response.ok) throw new Error("Embedding health check failed.");\n    const json=await response.json() as {data?:Array<{embedding?:number[]}>};\n    const vector=json.data?.[0]?.embedding;\n    if(!Array.isArray(vector)||!vector.length) throw new Error("Embedding health check returned no vector.");\n    if(config.dimensions && vector.length!==config.dimensions) throw new Error(`Embedding health dimension mismatch: expected ${config.dimensions}, received ${vector.length}.`);\n    return NextResponse.json({healthy:true,model:config.model,dimensions:vector.length,latencyMs:Date.now()-started});\n  }\n  if(body.action==="validate"){
+  try{await requireAdmin();const body=await request.json();if(body.action==="health"){
+    const config=await getEmbeddingConfig();
+    if(!config) throw new Error("Embedding provider is not configured on the server.");
+    const started=Date.now();
+    const response=await fetch(config.baseUrl+"/embeddings",{method:"POST",headers:{"Content-Type":"application/json",apikey:config.apiKey,Authorization:"Bearer "+config.apiKey},body:JSON.stringify({model:config.model,input:["AbhiAI embedding health check"]}),cache:"no-store"});
+    if(!response.ok) throw new Error("Embedding health check failed.");
+    const json=await response.json() as {data?:Array<{embedding?:number[]}>};
+    const vector=json.data?.[0]?.embedding;
+    if(!Array.isArray(vector)||!vector.length) throw new Error("Embedding health check returned no vector.");
+    if(config.dimensions && vector.length!==config.dimensions) throw new Error(`Embedding health dimension mismatch: expected ${config.dimensions}, received ${vector.length}.`);
+    return NextResponse.json({healthy:true,model:config.model,dimensions:vector.length,latencyMs:Date.now()-started});
+  }
+  if(body.action==="validate"){
     return NextResponse.json(await validateEmbeddingConfig({baseUrl:String(body.baseUrl),secretRef:String(body.secretRef),model:String(body.model)}));
   }
   return NextResponse.json({data:await createEmbeddingConfig({
