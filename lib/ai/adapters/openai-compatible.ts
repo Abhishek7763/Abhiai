@@ -22,7 +22,9 @@ const OPENAI_COMPATIBLE: ProviderAdapter = {
         model: config.model,
         messages,
         stream: true,
-        stream_options: { include_usage: true },
+        ...(config.adapter !== "gemini"
+          ? { stream_options: { include_usage: true } }
+          : {}),
       }),
       cache: "no-store",
     });
