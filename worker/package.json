@@ -1,0 +1,12 @@
+{
+  "name": "abhiai-document-worker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "tsx index.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "tsx": "^4.20.3"
+  }
+}
