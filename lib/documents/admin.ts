@@ -35,7 +35,7 @@ export async function validateEmbeddingConfig(input:{baseUrl:string;secretRef:st
   const apiKey=process.env[input.secretRef];
   if(!apiKey) throw new Error("Embedding secret reference is not configured on the server.");
   const response=await fetch(input.baseUrl.replace(/\/$/,"")+"/embeddings",{
-    method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+input.apiKey},
+    method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+apiKey},
     body:JSON.stringify({model:input.model,input:["AbhiAI embedding validation"]}),cache:"no-store"
   });
   if(!response.ok) throw new Error("Embedding provider validation failed.");
