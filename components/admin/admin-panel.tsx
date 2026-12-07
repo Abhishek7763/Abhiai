@@ -140,14 +140,21 @@ function HealthForm({models,onCreate}:{models:any[];onCreate:(r:string,v:any)=>v
 }
 
 function EmbeddingConfigForm({onCreate}:{onCreate:(r:string,v:any)=>void}) {
-  const [name,setName]=useState("");const [baseUrl,setBaseUrl]=useState("");const [model,setModel]=useState("");const [secretRef,setSecretRef]=useState("");const [dimensions,setDimensions]=useState("");
+  const [name,setName]=useState("");const [baseUrl,setBaseUrl]=useState("");const [model,setModel]=useState("");const [secretRef,setSecretRef]=useState("");const [dimensions,setDimensions]=useState("");const [validation,setValidation]=useState("");
+  async function validate(){
+    setValidation("Validating…");
+    const r=await fetch("/api/admin/embedding-config",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"validate",baseUrl,model,secretRef})});
+    const d=await r.json();setValidation(r.ok?"Valid · "+d.dimensions+" dimensions":(d.error??"Validation failed."));
+    if(r.ok&&!dimensions)setDimensions(String(d.dimensions));
+  }
   return <Card title="Embedding model configuration"><div className="space-y-2">
     <Input value={name} onChange={setName} placeholder="Embedding provider name" />
     <Input value={baseUrl} onChange={setBaseUrl} placeholder="https://api.example.com/v1" />
     <Input value={model} onChange={setModel} placeholder="embedding-model-id" />
     <Input value={secretRef} onChange={setSecretRef} placeholder="ABHIAI_EMBEDDING_API_KEY_REF" />
     <Input value={dimensions} onChange={setDimensions} placeholder="Dimensions (optional; validate first)" />
-    <p className="text-xs text-white/35">Store only the server environment reference. The raw embedding key never enters GitHub or the browser.</p>
+    <p className="text-xs text-white/35">Only the server environment reference is stored. The raw embedding key never enters GitHub or the browser.</p>
+    <div className="flex items-center gap-2"><button onClick={validate} className="rounded-xl border border-white/10 px-4 py-2 text-sm">Validate</button><span className="text-xs text-white/40">{validation}</span></div>
     <button onClick={()=>onCreate("embedding_config",{name,baseUrl,model,secretRef,dimensions:dimensions?Number(dimensions):null})} className="rounded-xl bg-white px-4 py-2 text-sm text-black">Save embedding config</button>
   </div></Card>;
 }
