@@ -49,6 +49,28 @@ export function AdminPanel({ email }: { email: string }) {
     await load();
   }
 
+  async function updateResource(resource: string, id: string, values: Record<string, unknown>) {
+    setError(""); setNotice("");
+    const response = await fetch("/api/admin/control-plane", {
+      method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ resource, id, values }),
+    });
+    const payload = await response.json();
+    if (!response.ok) { setError(payload.error ?? "Admin update failed."); return; }
+    setNotice(resource + " updated."); await load();
+  }
+
+  async function healthCheck(modelId: string) {
+    setError(""); setNotice("");
+    const response = await fetch("/api/admin/control-plane", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "health_check", modelId }),
+    });
+    const payload = await response.json();
+    if (!response.ok) { setError(payload.error ?? "Model health check failed."); return; }
+    setNotice(payload.healthy ? "Model health check passed." : "Model health check failed."); await load();
+  }
+
   const providerOptions = useMemo(() => data?.providers ?? [], [data]);
   const modelOptions = useMemo(() => data?.models ?? [], [data]);
 
@@ -82,11 +104,11 @@ export function AdminPanel({ email }: { email: string }) {
         </div>
 
         <section className="mt-8 grid gap-5 lg:grid-cols-2">
-          <DataCard title="Providers" items={data.providers} render={(x) => x.name + " · " + x.slug + " · " + (x.enabled ? "enabled" : "disabled")} />
-          <DataCard title="Models" items={data.models} render={(x) => x.label + " · " + x.model_key + " · priority " + x.priority} />
+          <DataCard title="Providers" items={data.providers} render={(x) => x.name + " · " + x.slug + " · " + (x.enabled ? "enabled" : "disabled")} action={(x) => <button onClick={() => updateResource("provider", x.id, { enabled: !x.enabled })} className="rounded-lg border border-white/10 px-2 py-1">{x.enabled ? "Disable" : "Enable"}</button>} />
+          <DataCard title="Models" items={data.models} render={(x) => x.label + " · " + x.model_key + " · " + (x.enabled ? "enabled" : "disabled") + " · priority " + x.priority} action={(x) => <button onClick={() => updateResource("model", x.id, { enabled: !x.enabled })} className="rounded-lg border border-white/10 px-2 py-1">{x.enabled ? "Disable" : "Enable"}</button>} />
           <DataCard title="Model groups" items={data.groups} render={(x) => x.label + " · " + x.slug} />
           <DataCard title="Routing rules" items={data.routingRules} render={(x) => x.name + " · priority " + x.priority} />
-          <DataCard title="Model health" items={data.health} render={(x) => x.model_id + " · " + (x.healthy ? "healthy" : "unhealthy") + " · " + (x.latency_ms ?? "—") + "ms"} />
+          <DataCard title="Model health" items={data.health} render={(x) => x.model_id + " · " + (x.healthy ? "healthy" : "unhealthy") + " · " + (x.latency_ms ?? "—") + "ms"} action={(x) => <button onClick={() => healthCheck(x.model_id)} className="rounded-lg border border-white/10 px-2 py-1">Test</button>} />
           <DataCard title="Audit log" items={data.auditLogs} render={(x) => x.action + " · " + new Date(x.created_at).toLocaleString()} />
           <DataCard title="Embedding configurations" items={data.embeddingConfigs} render={(x) => x.name + " · " + x.model + " · " + (x.dimensions ?? "dimension pending")} />
         </section>
@@ -165,6 +187,6 @@ function EmbeddingConfigForm({onCreate}:{onCreate:(r:string,v:any)=>void}) {
   </div></Card>;
 }
 
-function DataCard({title,items,render}:{title:string;items:any[];render:(x:any)=>string}) {
-  return <Card title={title}><div className="max-h-64 space-y-2 overflow-auto">{items.length ? items.map((x,i)=><div key={x.id??x.model_id??i} className="rounded-xl border border-white/5 bg-black/20 p-3 text-xs text-white/60">{render(x)}</div>) : <p className="text-sm text-white/30">No records.</p>}</div></Card>;
+function DataCard({title,items,render,action}:{title:string;items:any[];render:(x:any)=>string;action?:(x:any)=>ReactNode}) {
+  return <Card title={title}><div className="max-h-64 space-y-2 overflow-auto">{items.length ? items.map((x,i)=><div key={x.id??x.model_id??i} className="flex items-center justify-between gap-3 rounded-xl border border-white/5 bg-black/20 p-3 text-xs text-white/60"><span>{render(x)}</span>{action?.(x)}</div>) : <p className="text-sm text-white/30">No records.</p>}</div></Card>;
 }
