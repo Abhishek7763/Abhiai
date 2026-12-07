@@ -147,7 +147,13 @@ function EmbeddingConfigForm({onCreate}:{onCreate:(r:string,v:any)=>void}) {
     const d=await r.json();setValidation(r.ok?"Valid · "+d.dimensions+" dimensions":(d.error??"Validation failed."));
     if(r.ok&&!dimensions)setDimensions(String(d.dimensions));
   }
-  async function checkHealth(){\n    setHealth("Checking…");\n    const r=await fetch("/api/admin/embedding-config",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"health"})});\n    const d=await r.json();\n    setHealth(r.ok ? `Healthy · ${d.model} · ${d.dimensions}d · ${d.latencyMs}ms` : (d.error ?? "Health check failed."));\n  }\n  return <Card title="Embedding model configuration"><div className="space-y-2">
+  async function checkHealth(){
+    setHealth("Checking…");
+    const r=await fetch("/api/admin/embedding-config",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"health"})});
+    const d=await r.json();
+    setHealth(r.ok ? `Healthy · ${d.model} · ${d.dimensions}d · ${d.latencyMs}ms` : (d.error ?? "Health check failed."));
+  }
+  return <Card title="Embedding model configuration"><div className="space-y-2">
     <Input value={name} onChange={setName} placeholder="Embedding provider name" />
     <Input value={baseUrl} onChange={setBaseUrl} placeholder="https://api.example.com/v1" />
     <Input value={model} onChange={setModel} placeholder="embedding-model-id" />
