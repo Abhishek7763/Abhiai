@@ -14,7 +14,9 @@
     "react": "latest",
     "react-dom": "latest",
     "ai": "latest",
-    "zod": "latest"
+    "zod": "latest",
+    "@supabase/ssr": "latest",
+    "@supabase/supabase-js": "latest"
   },
   "devDependencies": {
     "@types/node": "latest",
