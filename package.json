@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "worker:start": "tsx worker/index.ts"
   },
   "dependencies": {
     "next": "latest",
@@ -20,7 +21,8 @@
     "@supabase/supabase-js": "latest",
     "officeparser": "8.9.0",
     "node-xlsx": "0.25.0",
-    "tus-js-client": "4.3.1"
+    "tus-js-client": "4.3.1",
+    "tsx": "latest"
   },
   "devDependencies": {
     "@types/node": "latest",
