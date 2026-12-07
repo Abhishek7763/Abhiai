@@ -20,7 +20,7 @@ export async function ingestDocument(input:{file:File;workspaceId?:string|null;u
   const detection=detectDocument(input.file.name,input.file.type);
   if(!detection.supported) throw new Error("Unsupported document format.");
   const bytes=Buffer.from(await input.file.arrayBuffer());
-  if(bytes.length>50*1024*1024) throw new Error("Document exceeds the 50 MB ingestion limit.");
+  if(bytes.length>250*1024*1024) throw new Error("Document exceeds the 250 MB upload limit.");
   const supabase=await createClient();
   const workspaceId=input.workspaceId??null;
   if(workspaceId){
@@ -29,34 +29,70 @@ export async function ingestDocument(input:{file:File;workspaceId?:string|null;u
   }
   await ensureBucket();
   const safeName=input.file.name.replace(/[^a-zA-Z0-9._-]+/g,"_");
-  const path=`${input.userId}/${workspaceId??"personal"}/${crypto.randomUUID()}-${safeName}`;
-  const {error:uploadError}=await supabase.storage.from(BUCKET).upload(path,bytes,{contentType:input.file.type||"application/octet-stream",upsert:false});
+  const storagePath=`${input.userId}/${workspaceId??"personal"}/${crypto.randomUUID()}-${safeName}`;
+  const {error:uploadError}=await supabase.storage.from(BUCKET).upload(storagePath,bytes,{contentType:input.file.type||"application/octet-stream",upsert:false});
   if(uploadError) throw new Error(uploadError.message);
 
-  let parsed;
-  try { parsed=await parseDocument(bytes,detection); } catch(error) { await supabase.storage.from(BUCKET).remove([path]).catch(()=>undefined); throw error; }
-  const chunks=chunkDocument(parsed.text,{metadata:{fileName:input.file.name,type:detection.type}});
-  const embeddings=await embedTexts(chunks.map(c=>c.content));
   const {data:document,error}=await supabase.from("knowledge_documents").insert({
     owner_id:input.userId,workspace_id:workspaceId,name:input.file.name,mime_type:input.file.type||detection.mimeType,
-    file_type:detection.type,size_bytes:bytes.length,storage_path:path,status:embeddings.length===chunks.length&&chunks.length>0?"ready":"awaiting_embedding",
-    metadata:{...parsed.metadata,warnings:parsed.warnings,tableCount:parsed.tables.length,attachmentCount:parsed.attachments.length}
+    file_type:detection.type,size_bytes:bytes.length,storage_path:storagePath,status:"processing",metadata:{ingestion:"queued"}
   }).select("*").single();
-  if(error){await supabase.storage.from(BUCKET).remove([path]).catch(()=>undefined);throw new Error(error.message);}
+  if(error){await supabase.storage.from(BUCKET).remove([storagePath]).catch(()=>undefined);throw new Error(error.message);}
   const job=await createIngestionJob(document.id,input.userId);
-  await updateIngestionJob(job.id,{status:"processing",started_at:new Date().toISOString(),progress:20});
-  await logDocumentStage(document.id,input.userId,"parse","completed",undefined,{type:detection.type});
-  if(chunks.length){
-    const rows=chunks.map((c,i)=>({document_id:document.id,chunk_index:i,content:c.content,metadata:c.metadata,embedding:embeddings[i]?.length?embeddings[i]:null}));
-    const {error:chunkError}=await supabase.from("knowledge_chunks").insert(rows);
-    if(chunkError) throw new Error(chunkError.message);
+  try{await enqueueIngestionJob(job.id,document.id,input.userId);}
+  catch(error){
+    await supabase.from("knowledge_documents").update({status:"failed",metadata:{error:"Unable to enqueue ingestion job."}}).eq("id",document.id);
+    await updateIngestionJob(job.id,{status:"failed",error_message:error instanceof Error?error.message:"Queue unavailable",finished_at:new Date().toISOString()}).catch(()=>undefined);
+    throw error;
   }
-  const finalStatus=embeddings.length===chunks.length&&chunks.length>0?"ready":"awaiting_embedding";
-  await supabase.from("knowledge_documents").update({status:finalStatus,processed_at:new Date().toISOString()}).eq("id",document.id);
-  await updateIngestionJob(job.id,{status:"completed",progress:100,finished_at:new Date().toISOString()});
-  await logDocumentStage(document.id,input.userId,"ingestion","completed",undefined,{chunkCount:chunks.length,embeddedCount:embeddings.length});
-  return {document:{...document,status:finalStatus},chunkCount:chunks.length,embeddedCount:embeddings.length,detection,warnings:parsed.warnings};
+  await logDocumentStage(document.id,input.userId,"upload","completed",undefined,{bytes:bytes.length,fileType:detection.type});
+  await logDocumentStage(document.id,input.userId,"ingestion","started","Queued for background processing.");
+  return {document,chunkCount:0,embeddedCount:0,detection,warnings:[],queued:true,jobId:job.id};
 }
+
+export async function processQueuedDocument(documentId:string,ownerId:string,jobId:string){
+  const {supabaseRest}=await import("@/lib/server/supabase-rest");
+  const docs=await supabaseRest<Array<{id:string;name:string;storage_path:string;mime_type:string;file_type:string;workspace_id:string|null;owner_id:string}>>({
+    path:"knowledge_documents?id=eq."+encodeURIComponent(documentId)+"&owner_id=eq."+encodeURIComponent(ownerId)+"&select=id,name,storage_path,mime_type,file_type,workspace_id,owner_id&limit=1"
+  });
+  const doc=docs[0]; if(!doc) throw new Error("Document not found.");
+  const base=process.env.SUPABASE_URL?.replace(/\/$/,""); const key=process.env.SUPABASE_SECRET_KEY??process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if(!base||!key) throw new Error("Supabase server configuration is missing.");
+  const storage=await fetch(base+"/storage/v1/object/"+BUCKET+"/"+doc.storage_path,{headers:{apikey:key,Authorization:"Bearer "+key},cache:"no-store"});
+  if(!storage.ok) throw new Error("Unable to download document for processing.");
+  const bytes=Buffer.from(await storage.arrayBuffer());
+  const detection=detectDocument(doc.name,doc.mime_type);
+  await supabaseRest({path:"document_ingestion_jobs?id=eq."+encodeURIComponent(jobId),method:"PATCH",body:{status:"processing",progress:15,started_at:new Date().toISOString()}});
+  await supabaseRest({path:"document_processing_logs",method:"POST",body:{document_id:documentId,owner_id:ownerId,stage:"parse",status:"started",metadata:{type:detection.type}}});
+  try{
+    const parsed=await parseDocument(bytes,detection);
+    await supabaseRest({path:"document_processing_logs",method:"POST",body:{document_id:documentId,owner_id:ownerId,stage:"parse",status:"completed",metadata:{type:detection.type,pageCount:parsed.metadata.pageCount??null}}});
+    const chunks=chunkDocument(parsed.text,{metadata:{fileName:doc.name,type:detection.type}});
+    await supabaseRest({path:"document_ingestion_jobs?id=eq."+encodeURIComponent(jobId),method:"PATCH",body:{progress:45}});
+    await supabaseRest({path:"document_processing_logs",method:"POST",body:{document_id:documentId,owner_id:ownerId,stage:"embedding",status:"started",metadata:{chunkCount:chunks.length}}});
+    const embeddings=await embedTexts(chunks.map(c=>c.content));
+    if(embeddings.length && embeddings.length!==chunks.length) throw new Error("Embedding provider returned an incomplete batch.");
+    await supabaseRest({path:"knowledge_chunks?document_id=eq."+encodeURIComponent(documentId),method:"DELETE"});
+    if(chunks.length){
+      const rows=chunks.map((chunk,i)=>({document_id:documentId,chunk_index:i,content:chunk.content,metadata:{...chunk.metadata,page:chunk.metadata.page??null},embedding:embeddings[i]?.length?embeddings[i]:null}));
+      await supabaseRest({path:"knowledge_chunks",method:"POST",body:rows,prefer:"return=minimal"});
+    }
+    const status=embeddings.length===chunks.length&&chunks.length>0?"ready":"awaiting_embedding";
+    await supabaseRest({path:"knowledge_documents?id=eq."+encodeURIComponent(documentId),method:"PATCH",body:{status,metadata:{...parsed.metadata,warnings:parsed.warnings,tableCount:parsed.tables.length,attachmentCount:parsed.attachments.length},processed_at:new Date().toISOString()}});
+    await supabaseRest({path:"document_ingestion_jobs?id=eq."+encodeURIComponent(jobId),method:"PATCH",body:{status:"completed",progress:100,finished_at:new Date().toISOString()}});
+    await supabaseRest({path:"document_processing_logs",method:"POST",body:{document_id:documentId,owner_id:ownerId,stage:"index",status:"completed",metadata:{chunkCount:chunks.length,embeddedCount:embeddings.length}}});
+    await supabaseRest({path:"document_ingestion_queue?job_id=eq."+encodeURIComponent(jobId),method:"PATCH",body:{status:"completed",updated_at:new Date().toISOString(),locked_at:null,locked_by:null}});
+    return {status,chunkCount:chunks.length,embeddedCount:embeddings.length};
+  }catch(error){
+    const message=error instanceof Error?error.message:"Ingestion failed.";
+    await supabaseRest({path:"knowledge_documents?id=eq."+encodeURIComponent(documentId),method:"PATCH",body:{status:"failed",metadata:{error:message}}}).catch(()=>undefined);
+    await supabaseRest({path:"document_ingestion_jobs?id=eq."+encodeURIComponent(jobId),method:"PATCH",body:{status:"failed",progress:100,error_message:message,finished_at:new Date().toISOString()}}).catch(()=>undefined);
+    await supabaseRest({path:"document_processing_logs",method:"POST",body:{document_id:documentId,owner_id:ownerId,stage:"ingestion",status:"failed",message}}).catch(()=>undefined);
+    await supabaseRest({path:"document_ingestion_queue?job_id=eq."+encodeURIComponent(jobId),method:"PATCH",body:{status:"failed",last_error:message,updated_at:new Date().toISOString(),locked_at:null,locked_by:null}}).catch(()=>undefined);
+    throw error;
+  }
+}
+
 export async function listKnowledgeDocuments(workspaceId?:string|null){
   const supabase=await createClient(); let query=supabase.from("knowledge_documents").select("id,name,file_type,mime_type,size_bytes,status,metadata,created_at,processed_at,workspace_id").order("created_at",{ascending:false});
   if(workspaceId) query=query.eq("workspace_id",workspaceId);
