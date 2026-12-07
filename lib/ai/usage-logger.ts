@@ -10,6 +10,8 @@ export async function logUsage(input: {
   outputTokens?: number;
   latencyMs?: number;
   status: "success" | "error";
+  estimatedCostUsd?: number;
+  tokenMode?: "saver" | "balanced" | "quality";
 }) {
   await supabaseRest({
     path: "usage_logs",
@@ -22,6 +24,7 @@ export async function logUsage(input: {
       output_tokens: input.outputTokens ?? 0,
       latency_ms: input.latencyMs ?? null,
       status: input.status,
+      estimated_cost_usd: input.estimatedCostUsd ?? 0,
     },
   });
 }
