@@ -1,5 +1,4 @@
 name: AbhiAI CI
-
 on:
   push:
     branches:
@@ -7,7 +6,6 @@ on:
       - architecture/foundation
       - feature/provider-system
   pull_request:
-
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -16,7 +14,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: false
       - run: npm install
       - run: npm run typecheck
       - run: npm test
