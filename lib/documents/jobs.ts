@@ -24,3 +24,10 @@ export async function logDocumentStage(documentId:string,ownerId:string,stage:st
   });
   if(error) throw new Error(error.message);
 }
+
+import { supabaseRest } from "@/lib/server/supabase-rest";
+
+export async function enqueueIngestionJob(jobId:string,documentId:string,ownerId:string){
+  const rows=await supabaseRest<Array<{id:string}>>({path:"document_ingestion_queue",method:"POST",body:{job_id:jobId,document_id:documentId,owner_id:ownerId,status:"queued",attempts:0,max_attempts:5,next_attempt_at:new Date().toISOString()},prefer:"return=representation"});
+  return rows[0];
+}
