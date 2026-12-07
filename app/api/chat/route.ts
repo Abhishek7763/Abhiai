@@ -5,7 +5,7 @@ import {
   listMessages,
   updateMessageUsage,
 } from "@/lib/chat/service";
-import { streamProviderChat } from "@/lib/ai/server-provider";
+import { streamProviderChat, type ChatMessage } from "@/lib/ai/server-provider";
 import { routeModels } from "@/lib/ai/router-v2";
 import { planRequest } from "@/lib/ai/runtime";
 import { logUsage } from "@/lib/ai/usage-logger";
@@ -111,7 +111,7 @@ export async function POST(request: NextRequest) {
         mode,
         workspaceId,
         documentIds,
-        contextWindow: candidates[0].model.contextWindow,
+        contextWindow: candidates[0].model.contextWindow ?? 128000,
       });
       knowledgeContext = knowledge.context;
       knowledgeSources = knowledge.chunks.map((chunk:any)=>({documentId:String(chunk.document_id),documentName:String(chunk.document_name??"document"),chunkIndex:Number(chunk.chunk_index??0),similarity:Number(chunk.similarity??0),page:chunk.metadata?.page??chunk.metadata?.pageNumber??null}));
@@ -119,10 +119,12 @@ export async function POST(request: NextRequest) {
       // Knowledge retrieval is optional; core chat must continue if the vector layer is unavailable.
     }
 
-    const messages = contextPlan.messages.map((message) => ({
-      role: message.role === "system" ? "system" : message.role,
-      content: message.content,
-    }));
+    const messages: ChatMessage[] = contextPlan.messages
+      .filter((message) => message.role !== "tool")
+      .map((message) => ({
+        role: message.role === "system" ? "system" : message.role === "assistant" ? "assistant" : "user",
+        content: message.content,
+      }));
     if (knowledgeContext) {
       messages.unshift({
         role: "system",
@@ -203,10 +205,10 @@ export async function POST(request: NextRequest) {
     const selectedPricing = await (async () => {
       try {
         const { supabaseRest } = await import("@/lib/server/supabase-rest");
-        const rows = await supabaseRest<Array<{input_usd_per_million:number;output_usd_per_million:number}>>({
+        const rows = await supabaseRest<Array<{input_usd_per_million:number|null;output_usd_per_million:number|null}>>({
           path: `model_pricing?model_id=eq.${encodeURIComponent(selected.model.id)}&select=input_usd_per_million,output_usd_per_million&limit=1`,
         });
-        return rows[0] ?? { input_usd_per_million: 0, output_usd_per_million: 0 };
+        return rows[0] ? { input_usd_per_million: Number(rows[0].input_usd_per_million ?? 0), output_usd_per_million: Number(rows[0].output_usd_per_million ?? 0) } : { input_usd_per_million: 0, output_usd_per_million: 0 };
       } catch { return { input_usd_per_million: 0, output_usd_per_million: 0 }; }
     })();
 
@@ -300,7 +302,7 @@ export async function POST(request: NextRequest) {
         "Content-Type": "text/event-stream; charset=utf-8",
         "Cache-Control": "no-cache, no-transform",
         Connection: "keep-alive",
-        "X-AbhiAI-Task": plan.task.type,
+        "X-AbhiAI-Task": plan.task.capabilities.join(","),
         "X-AbhiAI-Complexity": plan.task.complexity,
         "X-AbhiAI-Model": selected.model.label,
         "X-AbhiAI-Provider": selected.model.providerName,
