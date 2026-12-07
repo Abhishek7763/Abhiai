@@ -13,6 +13,7 @@ export function KnowledgeWorkspace(){
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
   const [notice,setNotice]=useState("");
+  const [progress,setProgress]=useState<Record<string,number>>({});
   const inputRef=useRef<HTMLInputElement>(null);
 
   const load=useCallback(async()=>{
@@ -38,9 +39,14 @@ export function KnowledgeWorkspace(){
     for(const file of list){
       const form=new FormData();form.append("file",file);if(workspaceId)form.append("workspaceId",workspaceId);
       try{
-        const r=await fetch("/api/documents/upload",{method:"POST",body:form});
-        const d=await r.json();if(!r.ok)throw new Error(d.error??"Upload failed.");
-        setNotice(file.name+" processed.");
+        await new Promise<void>((resolve,reject)=>{
+          const xhr=new XMLHttpRequest();
+          xhr.open("POST","/api/documents/upload");
+          xhr.upload.onprogress=(event)=>{if(event.lengthComputable)setProgress(p=>({...p,[file.name]:Math.round(event.loaded/event.total*100)}));};
+          xhr.onload=async()=>{try{const d=JSON.parse(xhr.responseText||"{}");if(xhr.status<200||xhr.status>=300)throw new Error(d.error??"Upload failed.");setProgress(p=>({...p,[file.name]:100}));setNotice(file.name+" processed.");resolve()}catch(e){reject(e)}};
+          xhr.onerror=()=>reject(new Error("Upload failed."));
+          xhr.send(form);
+        });
       }catch(e){setError((e instanceof Error?e.message:"Upload failed.")+" ("+file.name+")");}
     }
     setBusy(false);await load();
