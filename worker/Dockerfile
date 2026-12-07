@@ -1,8 +1,15 @@
 FROM node:22-alpine
+
 WORKDIR /app
+
 COPY package.json ./
-RUN npm install
-COPY worker/package.json ./worker/package.json
-RUN cd worker && npm install
+RUN npm install --omit=dev
+
 COPY . .
-CMD ["npm","start","--prefix","worker"]
+
+ENV NODE_ENV=production
+ENV PORT=8080
+
+EXPOSE 8080
+
+CMD ["npm", "run", "worker:start"]
