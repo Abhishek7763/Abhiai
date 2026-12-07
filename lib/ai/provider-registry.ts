@@ -41,6 +41,17 @@ export type RuntimeModel = ModelDefinition & {
   adapter: "gemini" | "openrouter" | "openai-compatible";
 };
 
+function normalizeBaseUrl(baseUrl: string, adapter: RuntimeModel["adapter"]) {
+  const clean = baseUrl.replace(/\\/$/, "");
+  if (adapter === "gemini" && !clean.endsWith("/v1beta/openai")) {
+    return clean.endsWith("/v1beta") ? clean + "/openai" : clean + "/v1beta/openai";
+  }
+  if (adapter === "openrouter" && !clean.endsWith("/api/v1")) {
+    return clean + "/api/v1";
+  }
+  return clean;
+}
+
 function resolveSecret(secretRef: string) {
   const value = process.env[secretRef];
   if (!value) throw new Error("Provider secret reference is not configured on the server.");
@@ -79,7 +90,7 @@ export async function getRuntimeModels(): Promise<RuntimeModel[]> {
         contextWindow: model.context_window,
         providerName: provider.name,
         providerSlug: provider.slug,
-        baseUrl: provider.base_url,
+        baseUrl: normalizeBaseUrl(provider.base_url, adapter),
         apiKey: resolveSecret(key.secret_ref),
         adapter,
       }];
