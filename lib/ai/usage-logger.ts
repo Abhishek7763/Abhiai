@@ -9,9 +9,10 @@ export async function logUsage(input: {
   inputTokens?: number;
   outputTokens?: number;
   latencyMs?: number;
-  status: "success"|"error";
+  status: "success" | "error";
 }) {
-  await supabaseRest("usage_logs", {
+  await supabaseRest({
+    path: "usage_logs",
     method: "POST",
     body: {
       user_id: input.userId ?? null,
