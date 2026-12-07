@@ -13,6 +13,7 @@ import { recordModelOutcome } from "@/lib/ai/health-checker";
 import { buildContext } from "@/lib/ai/context-engine";
 import { chooseMode, estimateCostUsd, estimateTokens, normalizeTokenMode } from "@/lib/ai/token-intelligence";
 import { getCurrentUser } from "@/lib/supabase/auth";
+import { retrieveKnowledge } from "@/lib/documents/rag";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -76,6 +77,10 @@ export async function POST(request: NextRequest) {
 
     const plan = planRequest(input);
     const requestedMode = normalizeTokenMode(body?.tokenMode);
+    const workspaceId = typeof body?.workspaceId === "string" ? body.workspaceId : null;
+    const documentIds = Array.isArray(body?.documentIds)
+      ? body.documentIds.filter((id: unknown): id is string => typeof id === "string").slice(0, 50)
+      : undefined;
     const mode = chooseMode(requestedMode, estimateTokens(input), plan.task.complexity);
     const estimatedInputTokens = estimateTokens(previous.map((m) => m.content).join("\\n") + "\\n" + input);
     const candidates = await routeModels(
@@ -98,10 +103,32 @@ export async function POST(request: NextRequest) {
       mode,
       candidates[0].model.contextWindow,
     );
+    let knowledgeContext = "";
+    try {
+      const knowledge = await retrieveKnowledge({
+        query: input,
+        mode,
+        workspaceId,
+        documentIds,
+        contextWindow: candidates[0].model.contextWindow,
+      });
+      knowledgeContext = knowledge.context;
+    } catch {
+      // Knowledge retrieval is optional; core chat must continue if the vector layer is unavailable.
+    }
+
     const messages = contextPlan.messages.map((message) => ({
       role: message.role === "system" ? "system" : message.role,
       content: message.content,
     }));
+    if (knowledgeContext) {
+      messages.unshift({
+        role: "system",
+        content:
+          "Relevant private knowledge retrieved for this request. Use it when helpful and do not invent facts beyond it:\n\n" +
+          knowledgeContext,
+      });
+    }
     messages.push({ role: "user", content: input });
 
     let selected:
