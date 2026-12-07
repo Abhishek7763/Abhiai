@@ -1,6 +1,7 @@
 "use client";
 
 import {useCallback,useEffect,useRef,useState} from "react";
+import {ResumableKnowledgeUpload} from "./resumable-upload";
 
 type Workspace={id:string;name:string;owner_id:string;created_at:string};
 type Doc={id:string;name:string;file_type:string;mime_type:string;size_bytes:number;status:string;metadata:any;created_at:string;processed_at:string|null;workspace_id:string|null};
@@ -78,6 +79,7 @@ export function KnowledgeWorkspace(){
       <section className="mt-6 flex flex-wrap gap-2">
         <select value={workspaceId} onChange={e=>setWorkspaceId(e.target.value)} className="rounded-xl border border-white/10 bg-black px-3 py-2 text-sm">{workspaces.length?workspaces.map(w=><option key={w.id} value={w.id}>{w.name}</option>):<option value="">Personal</option>}</select>
         <button onClick={()=>inputRef.current?.click()} disabled={busy} className="rounded-xl border border-white/10 px-4 py-2 text-sm">{busy?"Processing…":"Upload documents"}</button>
+        <ResumableKnowledgeUpload workspaceId={workspaceId||null} onComplete={()=>load()} onProgress={(name,percent)=>setProgress(p=>({...p,[name]:percent}))}/>
         <input ref={inputRef} type="file" multiple className="hidden" onChange={e=>e.target.files&&upload(e.target.files)} accept=".pdf,.doc,.docx,.txt,.md,.markdown,.csv,.xls,.xlsx,.ppt,.pptx,.json,.xml,.html,.htm,.png,.jpg,.jpeg,.webp,.gif"/>
       </section>
       <div onDragOver={e=>{e.preventDefault();setDrag(true)}} onDragLeave={()=>setDrag(false)} onDrop={e=>{e.preventDefault();setDrag(false);upload(e.dataTransfer.files)}} className={"mt-5 rounded-3xl border border-dashed p-10 text-center "+(drag?"border-white/50 bg-white/5":"border-white/10 bg-white/[0.02]")}>
