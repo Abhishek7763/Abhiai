@@ -1,3 +1,62 @@
--- Remote foundation migration mirror.
--- Applied to the AbhiAI Supabase project as migration 20261207080048.
--- Kept in Git for architecture/version tracking.
+create extension if not exists pgcrypto;
+
+create table public.profiles (id uuid primary key references auth.users(id) on delete cascade, display_name text, avatar_url text, created_at timestamptz not null default now(), updated_at timestamptz not null default now());
+create table public.providers (id uuid primary key default gen_random_uuid(), name text not null, slug text not null unique, kind text not null check (kind in ('gateway','api-key','custom')), base_url text, enabled boolean not null default true, created_at timestamptz not null default now());
+create table public.provider_keys (id uuid primary key default gen_random_uuid(), provider_id uuid not null references public.providers(id) on delete cascade, label text not null, secret_ref text not null, enabled boolean not null default true, created_at timestamptz not null default now(), updated_at timestamptz not null default now());
+create table public.models (id uuid primary key default gen_random_uuid(), provider_id uuid not null references public.providers(id) on delete cascade, model_key text not null, label text not null, capabilities text[] not null default '{}', context_window integer, enabled boolean not null default true, priority integer not null default 100, created_at timestamptz not null default now(), unique(provider_id, model_key));
+create table public.model_groups (id uuid primary key default gen_random_uuid(), slug text not null unique, label text not null, description text, enabled boolean not null default true, created_at timestamptz not null default now());
+create table public.model_group_members (group_id uuid not null references public.model_groups(id) on delete cascade, model_id uuid not null references public.models(id) on delete cascade, priority integer not null default 100, primary key (group_id, model_id));
+create table public.routing_rules (id uuid primary key default gen_random_uuid(), name text not null, enabled boolean not null default true, required_capabilities text[] not null default '{}', preferred_group_id uuid references public.model_groups(id) on delete set null, max_input_tokens integer, max_output_tokens integer, priority integer not null default 100, created_at timestamptz not null default now());
+create table public.conversations (id uuid primary key default gen_random_uuid(), user_id uuid not null references auth.users(id) on delete cascade, title text, model_group_slug text, created_at timestamptz not null default now(), updated_at timestamptz not null default now());
+create table public.messages (id uuid primary key default gen_random_uuid(), conversation_id uuid not null references public.conversations(id) on delete cascade, user_id uuid not null references auth.users(id) on delete cascade, role text not null check (role in ('system','user','assistant','tool')), content text not null, model_id uuid references public.models(id) on delete set null, input_tokens integer not null default 0, output_tokens integer not null default 0, created_at timestamptz not null default now());
+create table public.usage_logs (id uuid primary key default gen_random_uuid(), user_id uuid references auth.users(id) on delete set null, model_id uuid references public.models(id) on delete set null, provider_id uuid references public.providers(id) on delete set null, input_tokens integer not null default 0, output_tokens integer not null default 0, latency_ms integer, status text not null default 'success', created_at timestamptz not null default now());
+create table public.documents (id uuid primary key default gen_random_uuid(), user_id uuid not null references auth.users(id) on delete cascade, name text not null, mime_type text, storage_path text, size_bytes bigint, status text not null default 'uploaded', created_at timestamptz not null default now(), updated_at timestamptz not null default now());
+create table public.document_chunks (id uuid primary key default gen_random_uuid(), document_id uuid not null references public.documents(id) on delete cascade, chunk_index integer not null, content text not null, metadata jsonb not null default '{}', created_at timestamptz not null default now(), unique(document_id, chunk_index));
+
+create index conversations_user_updated_idx on public.conversations(user_id, updated_at desc);
+create index messages_conversation_created_idx on public.messages(conversation_id, created_at);
+create index messages_user_created_idx on public.messages(user_id, created_at);
+create index usage_logs_user_created_idx on public.usage_logs(user_id, created_at desc);
+create index models_provider_enabled_priority_idx on public.models(provider_id, enabled, priority);
+create index group_members_model_idx on public.model_group_members(model_id);
+create index routing_rules_priority_idx on public.routing_rules(enabled, priority);
+create index documents_user_created_idx on public.documents(user_id, created_at desc);
+create index document_chunks_document_idx on public.document_chunks(document_id, chunk_index);
+
+alter table public.profiles enable row level security;
+alter table public.providers enable row level security;
+alter table public.provider_keys enable row level security;
+alter table public.models enable row level security;
+alter table public.model_groups enable row level security;
+alter table public.model_group_members enable row level security;
+alter table public.routing_rules enable row level security;
+alter table public.conversations enable row level security;
+alter table public.messages enable row level security;
+alter table public.usage_logs enable row level security;
+alter table public.documents enable row level security;
+alter table public.document_chunks enable row level security;
+
+revoke all on table public.provider_keys, public.providers, public.models, public.model_groups, public.model_group_members, public.routing_rules, public.usage_logs from anon, authenticated;
+grant select, insert, update, delete on public.profiles, public.conversations, public.messages, public.documents, public.document_chunks to authenticated;
+
+create policy profiles_select_own on public.profiles for select to authenticated using ((select auth.uid()) = id);
+create policy profiles_insert_own on public.profiles for insert to authenticated with check ((select auth.uid()) = id);
+create policy profiles_update_own on public.profiles for update to authenticated using ((select auth.uid()) = id) with check ((select auth.uid()) = id);
+create policy profiles_delete_own on public.profiles for delete to authenticated using ((select auth.uid()) = id);
+create policy conversations_select_own on public.conversations for select to authenticated using ((select auth.uid()) = user_id);
+create policy conversations_insert_own on public.conversations for insert to authenticated with check ((select auth.uid()) = user_id);
+create policy conversations_update_own on public.conversations for update to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
+create policy conversations_delete_own on public.conversations for delete to authenticated using ((select auth.uid()) = user_id);
+create policy messages_select_own on public.messages for select to authenticated using ((select auth.uid()) = user_id);
+create policy messages_insert_own on public.messages for insert to authenticated with check ((select auth.uid()) = user_id);
+create policy messages_update_own on public.messages for update to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
+create policy messages_delete_own on public.messages for delete to authenticated using ((select auth.uid()) = user_id);
+create policy usage_logs_select_own on public.usage_logs for select to authenticated using ((select auth.uid()) = user_id);
+create policy documents_select_own on public.documents for select to authenticated using ((select auth.uid()) = user_id);
+create policy documents_insert_own on public.documents for insert to authenticated with check ((select auth.uid()) = user_id);
+create policy documents_update_own on public.documents for update to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
+create policy documents_delete_own on public.documents for delete to authenticated using ((select auth.uid()) = user_id);
+create policy document_chunks_select_own on public.document_chunks for select to authenticated using (exists (select 1 from public.documents d where d.id = document_chunks.document_id and d.user_id = (select auth.uid())));
+create policy document_chunks_insert_own on public.document_chunks for insert to authenticated with check (exists (select 1 from public.documents d where d.id = document_chunks.document_id and d.user_id = (select auth.uid())));
+create policy document_chunks_update_own on public.document_chunks for update to authenticated using (exists (select 1 from public.documents d where d.id = document_chunks.document_id and d.user_id = (select auth.uid()))) with check (exists (select 1 from public.documents d where d.id = document_chunks.document_id and d.user_id = (select auth.uid())));
+create policy document_chunks_delete_own on public.document_chunks for delete to authenticated using (exists (select 1 from public.documents d where d.id = document_chunks.document_id and d.user_id = (select auth.uid())));
