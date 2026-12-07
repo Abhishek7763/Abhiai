@@ -16,7 +16,8 @@
     "ai": "latest",
     "zod": "latest",
     "@supabase/ssr": "latest",
-    "@supabase/supabase-js": "latest"
+    "@supabase/supabase-js": "latest",
+    "officeparser": "8.9.0"
   },
   "devDependencies": {
     "@types/node": "latest",
