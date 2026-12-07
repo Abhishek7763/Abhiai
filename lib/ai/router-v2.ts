@@ -73,7 +73,7 @@ export async function routeModels(
   const modeAdjusted = (model: RuntimeModel) => {
     const capabilityPenalty = mode === "saver" && model.capabilities.includes("reasoning") ? 40 : 0;
     const qualityBonus = mode === "quality" && model.capabilities.includes("reasoning") ? -40 : 0;
-    const contextPenalty = estimatedInputTokens > 0 && model.contextWindow < estimatedInputTokens ? 100000 : 0;
+    const contextPenalty = estimatedInputTokens > 0 && (model.contextWindow ?? 128000) < estimatedInputTokens ? 100000 : 0;
     return capabilityPenalty + qualityBonus + contextPenalty;
   };
   const rankedScore = (candidate: { model: RuntimeModel; memberPriority: number }) =>
