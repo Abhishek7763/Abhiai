@@ -28,7 +28,9 @@ for select to authenticated using ((select public.is_admin()));
 create index if not exists model_pricing_effective_idx
   on public.model_pricing(effective_at desc);
 
-create or replace view public.user_usage_summary as
+create or replace view public.user_usage_summary
+with (security_invoker = true)
+as
 select
   user_id,
   coalesce(sum(input_tokens),0)::bigint as input_tokens,
@@ -42,6 +44,3 @@ group by user_id;
 
 revoke all on public.user_usage_summary from anon, authenticated;
 grant select on public.user_usage_summary to authenticated;
-
-create policy user_usage_summary_self_read on public.user_usage_summary
-for select to authenticated using (user_id = (select auth.uid()));
