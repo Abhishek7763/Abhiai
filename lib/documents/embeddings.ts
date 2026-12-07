@@ -24,7 +24,7 @@ async function config():Promise<{baseUrl:string;apiKey:string;model:string;dimen
 
 export async function embedTexts(texts:string[]):Promise<number[][]>{
   if(!texts.length)return [];
-  const c=await config(); if(!c)return [];
+  const c=await config(); if(!c) throw new Error("Embedding provider is not configured.");
   const response=await fetch(c.baseUrl+"/embeddings",{
     method:"POST",
     headers:{"Content-Type":"application/json",apikey:c.apiKey,Authorization:"Bearer "+c.apiKey},
@@ -33,7 +33,7 @@ export async function embedTexts(texts:string[]):Promise<number[][]>{
   });
   if(!response.ok)throw new Error("Embedding provider request failed.");
   const json=await response.json() as EmbeddingResponse;
-  const vectors=(json.data??[]).sort((a,b)=>(a.index??0)-(b.index??0)).map(x=>x.embedding??[]);
+  const vectors=(json.data??[]).sort((a,b)=>(a.index??0)-(b.index??0)).map(x=>x.embedding??[]);\n  if(vectors.length!==texts.length || vectors.some(v=>v.length===0)) throw new Error("Embedding provider returned an incomplete vector batch.");
   if(c.dimensions && vectors.some(v=>v.length!==c.dimensions)){
     throw new Error(`Embedding dimension mismatch: configured ${c.dimensions}.`);
   }
