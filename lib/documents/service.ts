@@ -12,7 +12,7 @@ export async function ensureKnowledgeBucket(){
   const url=process.env.SUPABASE_URL?.replace(/\/$/,"");
   const key=process.env.SUPABASE_SECRET_KEY??process.env.SUPABASE_SERVICE_ROLE_KEY;
   if(!url||!key) throw new Error("Supabase server configuration is missing.");
-  const r=await fetch(url+"/storage/v1/bucket",{method:"POST",headers:{apikey:key,Authorization:"Bearer "+key,"Content-Type":"application/json"},body:JSON.stringify({id:BUCKET,name:BUCKET,public:false,file_size_limit:52428800}),cache:"no-store"});
+  const r=await fetch(url+"/storage/v1/bucket",{method:"POST",headers:{apikey:key,Authorization:"Bearer "+key,"Content-Type":"application/json"},body:JSON.stringify({id:BUCKET,name:BUCKET,public:false,file_size_limit:250*1024*1024}),cache:"no-store"});
   if(!r.ok&&r.status!==409) throw new Error("Unable to initialize document storage.");
   if(r.status===409){
     const patch=await fetch(url+"/storage/v1/bucket/"+BUCKET,{method:"PATCH",headers:{apikey:key,Authorization:"Bearer "+key,"Content-Type":"application/json"},body:JSON.stringify({public:false,file_size_limit:250*1024*1024}),cache:"no-store"});
