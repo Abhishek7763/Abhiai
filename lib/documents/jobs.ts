@@ -1,0 +1,26 @@
+import "server-only";
+import { createClient } from "@/lib/supabase/server";
+
+export async function createIngestionJob(documentId:string, ownerId:string){
+  const supabase=await createClient();
+  const {data,error}=await supabase.from("document_ingestion_jobs").insert({
+    document_id:documentId,owner_id:ownerId,status:"queued",attempt:1,progress:0
+  }).select("*").single();
+  if(error) throw new Error(error.message);
+  return data;
+}
+
+export async function updateIngestionJob(id:string, values:Record<string,unknown>){
+  const supabase=await createClient();
+  const {data,error}=await supabase.from("document_ingestion_jobs").update(values).eq("id",id).select("*").single();
+  if(error) throw new Error(error.message);
+  return data;
+}
+
+export async function logDocumentStage(documentId:string,ownerId:string,stage:string,status:"started"|"completed"|"failed"|"warning",message?:string,metadata:Record<string,unknown>={}){
+  const supabase=await createClient();
+  const {error}=await supabase.from("document_processing_logs").insert({
+    document_id:documentId,owner_id:ownerId,stage,status,message:message??null,metadata
+  });
+  if(error) throw new Error(error.message);
+}
