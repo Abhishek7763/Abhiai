@@ -71,9 +71,8 @@ create policy knowledge_workspace_owner_delete on public.knowledge_workspaces
 for delete to authenticated using (owner_id=(select auth.uid()));
 
 create policy knowledge_member_self_read on public.knowledge_workspace_members
-for select to authenticated using (user_id=(select auth.uid()) or exists (
-  select 1 from public.knowledge_workspaces w where w.id=workspace_id and w.owner_id=(select auth.uid())
-));
+for select to authenticated using (user_id=(select auth.uid()));
+
 create policy knowledge_member_owner_insert on public.knowledge_workspace_members
 for insert to authenticated with check (exists (
   select 1 from public.knowledge_workspaces w where w.id=workspace_id and w.owner_id=(select auth.uid())
