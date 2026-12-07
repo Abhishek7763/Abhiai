@@ -1,0 +1,3 @@
+-- Remote foundation migration mirror.
+-- Applied to the AbhiAI Supabase project as migration 20261207080048.
+-- Kept in Git for architecture/version tracking.
