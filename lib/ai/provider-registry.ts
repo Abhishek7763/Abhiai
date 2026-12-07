@@ -48,9 +48,9 @@ function resolveSecret(secretRef: string) {
 
 export async function getRuntimeModels(): Promise<RuntimeModel[]> {
   const [providers, models, keys] = await Promise.all([
-    supabaseRest<ProviderRow[]>("providers?enabled=eq.true&select=*"),
-    supabaseRest<ModelRow[]>("models?enabled=eq.true&select=*&order=priority.asc"),
-    supabaseRest<ProviderKeyRow[]>("provider_keys?enabled=eq.true&select=*"),
+    supabaseRest<ProviderRow[]>({ path: "providers?enabled=eq.true&select=*" }),
+    supabaseRest<ModelRow[]>({ path: "models?enabled=eq.true&select=*&order=priority.asc" }),
+    supabaseRest<ProviderKeyRow[]>({ path: "provider_keys?enabled=eq.true&select=*" }),
   ]);
 
   const providerMap = new Map(providers.map((p) => [p.id, p]));
