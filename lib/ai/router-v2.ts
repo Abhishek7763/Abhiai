@@ -62,23 +62,27 @@ export async function routeModels(
         score(b.model, healthMap.get(b.model.id), b.memberPriority),
     );
 
-  const ranked = groupCandidates.length
-    ? groupCandidates
-    : models
-        .filter((m) => required.every((cap) => m.capabilities.includes(cap)))
-        .sort(
-          (a, b) =>
-            score(a, healthMap.get(a.id), 0) -
-            score(b, healthMap.get(b.id), 0),
-        )
-        .map((model) => ({ model, memberPriority: 0 }));
+  const globalCandidates = models
+    .filter((m) => required.every((cap) => m.capabilities.includes(cap)))
+    .sort(
+      (a, b) =>
+        score(a, healthMap.get(a.id), 0) -
+        score(b, healthMap.get(b.id), 0),
+    )
+    .map((model) => ({ model, memberPriority: 0 }));
+
+  const seen = new Set(groupCandidates.map((candidate) => candidate.model.id));
+  const ranked = [
+    ...groupCandidates,
+    ...globalCandidates.filter((candidate) => !seen.has(candidate.model.id)),
+  ];
 
   return ranked.slice(0, Math.max(1, limit)).map((candidate, index) => ({
     model: candidate.model,
-    reason: groupCandidates.length
+    reason: groupCandidates.length && index < groupCandidates.length
       ? `group:${preferredGroup}:rank:${index + 1}:capability+priority+health`
       : `global-fallback:rank:${index + 1}:capability+priority+health`,
-    fallback: !groupCandidates.length || index > 0,
+    fallback: index > 0,
   }));
 }
 
