@@ -227,3 +227,9 @@ export async function addWorkspaceMember(workspaceId:string,ownerId:string,membe
   const {supabaseRest}=await import("@/lib/server/supabase-rest");
   return supabaseRest({path:"knowledge_workspace_members",method:"POST",body:{workspace_id:workspaceId,user_id:memberId,role}});
 }
+
+export async function getKnowledgeChunk(documentId:string,chunkIndex:number){
+  const supabase=await createClient();
+  const {data,error}=await supabase.from("knowledge_chunks").select("id,document_id,chunk_index,content,metadata").eq("document_id",documentId).eq("chunk_index",chunkIndex).maybeSingle();
+  if(error)throw new Error(error.message);return data;
+}
