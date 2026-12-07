@@ -42,7 +42,7 @@ export type RuntimeModel = ModelDefinition & {
 };
 
 function normalizeBaseUrl(baseUrl: string, adapter: RuntimeModel["adapter"]) {
-  const clean = baseUrl.replace(/\\/$/, "");
+  const clean = baseUrl.replace(/\/$/, "");
   if (adapter === "gemini" && !clean.endsWith("/v1beta/openai")) {
     return clean.endsWith("/v1beta") ? clean + "/openai" : clean + "/v1beta/openai";
   }
