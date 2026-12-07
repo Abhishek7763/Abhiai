@@ -18,6 +18,7 @@ import {
   upsertHealth,
 } from "@/lib/admin/service";
 import { createEmbeddingConfig, listEmbeddingConfigs } from "@/lib/documents/admin";
+import { checkModelHealth } from "@/lib/ai/health-checker";
 import { requireAdmin } from "@/lib/supabase/auth";
 
 export async function GET() {
@@ -58,6 +59,26 @@ export async function POST(request: NextRequest) {
   try {
     await requireAdmin();
     const body = await request.json();
+
+    if (body?.action === "health_check") {
+      const modelId = String(body.modelId ?? "");
+      if (!modelId) return NextResponse.json({ error: "modelId is required." }, { status: 400 });
+      const modelRows = await listModels();
+      const model = (modelRows as Array<{ id: string }>).find((row) => row.id === modelId);
+      if (!model) return NextResponse.json({ error: "Model not found." }, { status: 404 });
+      const { getRuntimeModels } = await import("@/lib/ai/provider-registry");
+      const runtime = (await getRuntimeModels()).find((item) => item.id === modelId);
+      if (!runtime) return NextResponse.json({ error: "Model is not runtime-ready; configure its server secret reference first." }, { status: 409 });
+      const result = await checkModelHealth(runtime);
+      const { user } = await requireAdmin();
+      await (await import("@/lib/server/supabase-rest")).supabaseRest({
+        path: "audit_logs", method: "POST", body: {
+          actor_user_id: user.id, action: "model_health.check", resource_type: "model_health",
+          resource_id: modelId, metadata: result,
+        }
+      });
+      return NextResponse.json(result);
+    }
 
     switch (body?.resource) {
       case "embedding_config":
