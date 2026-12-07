@@ -24,3 +24,27 @@ export function chunkDocument(text: string, options?: { targetTokens?: number; o
   }
   return chunks;
 }
+
+
+export function chunkDocumentByPages(
+  text: string,
+  options?: { targetTokens?: number; overlapTokens?: number; metadata?: Record<string, unknown> },
+): DocumentChunk[] {
+  const pages = text.split(/\f/g);
+  if (pages.length <= 1) return chunkDocument(text, options);
+  const chunks: DocumentChunk[] = [];
+  for (let pageIndex = 0; pageIndex < pages.length; pageIndex++) {
+    const pageText = pages[pageIndex]?.trim();
+    if (!pageText) continue;
+    const pageChunks = chunkDocument(pageText, {
+      ...options,
+      metadata: { ...(options?.metadata ?? {}), page: pageIndex + 1, pageNumber: pageIndex + 1 },
+    });
+    chunks.push(...pageChunks.map((chunk) => ({
+      ...chunk,
+      index: chunks.length + chunk.index,
+      metadata: { ...chunk.metadata, page: pageIndex + 1, pageNumber: pageIndex + 1 },
+    })));
+  }
+  return chunks;
+}
