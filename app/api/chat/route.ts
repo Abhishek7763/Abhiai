@@ -104,7 +104,7 @@ export async function POST(request: NextRequest) {
       candidates[0].model.contextWindow,
     );
     let knowledgeContext = "";
-    let knowledgeSources: Array<{documentId:string;documentName:string;chunkIndex:number;similarity:number}> = [];
+    let knowledgeSources: Array<{documentId:string;documentName:string;chunkIndex:number;similarity:number;page:number|null}> = [];
     try {
       const knowledge = await retrieveKnowledge({
         query: input,
@@ -114,7 +114,7 @@ export async function POST(request: NextRequest) {
         contextWindow: candidates[0].model.contextWindow,
       });
       knowledgeContext = knowledge.context;
-      knowledgeSources = knowledge.chunks.map((chunk:any)=>({documentId:String(chunk.document_id),documentName:String(chunk.document_name??"document"),chunkIndex:Number(chunk.chunk_index??0),similarity:Number(chunk.similarity??0)}));
+      knowledgeSources = knowledge.chunks.map((chunk:any)=>({documentId:String(chunk.document_id),documentName:String(chunk.document_name??"document"),chunkIndex:Number(chunk.chunk_index??0),similarity:Number(chunk.similarity??0),page:chunk.metadata?.page??chunk.metadata?.pageNumber??null}));
     } catch {
       // Knowledge retrieval is optional; core chat must continue if the vector layer is unavailable.
     }
