@@ -14,6 +14,10 @@ async function ensureBucket(){
   if(!url||!key) throw new Error("Supabase server configuration is missing.");
   const r=await fetch(url+"/storage/v1/bucket",{method:"POST",headers:{apikey:key,Authorization:"Bearer "+key,"Content-Type":"application/json"},body:JSON.stringify({id:BUCKET,name:BUCKET,public:false,file_size_limit:52428800}),cache:"no-store"});
   if(!r.ok&&r.status!==409) throw new Error("Unable to initialize document storage.");
+  if(r.status===409){
+    const patch=await fetch(url+"/storage/v1/bucket/"+BUCKET,{method:"PATCH",headers:{apikey:key,Authorization:"Bearer "+key,"Content-Type":"application/json"},body:JSON.stringify({public:false,file_size_limit:250*1024*1024}),cache:"no-store"});
+    if(!patch.ok&&patch.status!==404) throw new Error("Unable to update document storage limits.");
+  }
 }
 
 export async function ingestDocument(input:{file:File;workspaceId?:string|null;userId:string}){
