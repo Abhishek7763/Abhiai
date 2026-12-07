@@ -13,6 +13,9 @@ import {
   listProviderKeys,
   listProviders,
   listRoutingRules,
+  updateAdminResource,
+  deleteAdminResource,
+  upsertHealth,
 } from "@/lib/admin/service";
 import { requireAdmin } from "@/lib/supabase/auth";
 
@@ -107,6 +110,16 @@ export async function POST(request: NextRequest) {
           }),
         }, { status: 201 });
 
+      case "health":
+        return NextResponse.json({
+          data: await upsertHealth({
+            modelId: String(body.modelId),
+            healthy: Boolean(body.healthy),
+            latencyMs: body.latencyMs,
+            errorRate: body.errorRate,
+          }),
+        }, { status: 201 });
+
       case "routing_rule":
         return NextResponse.json({
           data: await createRoutingRule({
@@ -131,5 +144,39 @@ export async function POST(request: NextRequest) {
       { error: message },
       { status: message === "Authentication required." ? 401 : 403 },
     );
+  }
+}
+
+
+export async function PATCH(request: NextRequest) {
+  try {
+    await requireAdmin();
+    const body = await request.json();
+    if (typeof body.resource !== "string" || typeof body.id !== "string" || !body.values) {
+      return NextResponse.json({ error: "resource, id and values are required." }, { status: 400 });
+    }
+    return NextResponse.json({
+      data: await updateAdminResource(body.resource, body.id, body.values),
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Admin update failed.";
+    return NextResponse.json({ error: message }, { status: message === "Authentication required." ? 401 : 403 });
+  }
+}
+
+export async function DELETE(request: NextRequest) {
+  try {
+    await requireAdmin();
+    const url = new URL(request.url);
+    const resource = url.searchParams.get("resource");
+    const id = url.searchParams.get("id");
+    if (!resource || !id) return NextResponse.json({ error: "resource and id are required." }, { status: 400 });
+
+    return NextResponse.json({
+      data: await deleteAdminResource(resource, id),
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Admin delete failed.";
+    return NextResponse.json({ error: message }, { status: message === "Authentication required." ? 401 : 403 });
   }
 }
