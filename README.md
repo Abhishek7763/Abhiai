@@ -13,7 +13,8 @@ AbhiAI is a modular, production-oriented AI platform created by Abhishek.
 - Admin-only control plane and audit logging
 - Token Intelligence and model selection modes
 - Document Intelligence with private storage, parsing/OCR, page-aware chunking, embeddings and hybrid RAG
-- Node document worker + Supabase queue consumer
+- External Node document worker + Supabase queue consumer
+- Worker container endpoint (GET /health, authenticated POST /process) with bounded request size, timeout handling, graceful shutdown and at-least-once retry safety
 - Public runtime health endpoint: `/api/health`
 
 ## Runtime flow
@@ -44,7 +45,7 @@ Do not commit provider API keys, Supabase service-role keys, worker secrets, or 
 
 ## Required environment configuration
 
-At minimum, configure the Supabase public URL/key for the web application. Provider secrets are added only when real providers are connected. The document worker additionally requires its worker secret and the configured private storage/embedding environment.
+At minimum, configure the Supabase public URL/key for the web application. Provider secrets are added only when real providers are connected. The document worker additionally requires ABHIAI_DOCUMENT_WORKER_SECRET, ABHIAI_WORKER_URL, private storage access and embedding configuration. The Edge queue consumer accepts the legacy ABHIAI_WORKER_SECRET only for migration compatibility.
 
 ## Development
 
@@ -61,3 +62,7 @@ The production health check is available at:
 `GET /api/health`
 
 The current provider-system branch is designed to be deployed only after the Supabase environment and required secrets are configured.
+
+## Document worker
+
+The document worker is intentionally kept outside Vercel. Build/run it from the repository with `npm install` followed by `npm run worker:start`, or build the included `worker/Dockerfile`. The worker must have the same Supabase server configuration and embedding/provider environment required by the ingestion service. Never expose the worker secret to the browser.
