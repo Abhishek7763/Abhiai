@@ -1,8 +1,8 @@
-import type { DocumentInput, DocumentChunk } from "./types";
-import { chunkText } from "./chunker";
+import { chunkDocument } from "./chunker";
 import { detectDocumentKind, supportsTextPipeline } from "./mime";
+import type { DocumentChunk } from "./types";
 
-export type ParsedDocument = {
+export type ParsedPipelineDocument = {
   kind: ReturnType<typeof detectDocumentKind>;
   text: string;
   chunks: DocumentChunk[];
@@ -10,15 +10,12 @@ export type ParsedDocument = {
   needsBinaryParser: boolean;
 };
 
-export async function parseDocument(input: DocumentInput): Promise<ParsedDocument> {
-  const kind = detectDocumentKind(input.name, input.mimeType);
-  const text = input.text?.trim() ?? "";
-
+export async function parsePipelineDocument(input:{name:string;mimeType?:string|null;text?:string|null}):Promise<ParsedPipelineDocument>{
+  const kind=detectDocumentKind(input.name,input.mimeType);
+  const text=input.text?.trim()??"";
   return {
-    kind,
-    text,
-    chunks: chunkText(text),
-    needsOcr: kind === "pdf" || kind === "image",
-    needsBinaryParser: !supportsTextPipeline(kind) && kind !== "image",
+    kind,text,chunks:chunkDocument(text),
+    needsOcr:kind==="pdf"||kind==="image",
+    needsBinaryParser:!supportsTextPipeline(kind)&&kind!=="image",
   };
 }
