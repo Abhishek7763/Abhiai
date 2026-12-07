@@ -1,6 +1,6 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
-import { chunkDocument } from "./chunker";
+import { chunkDocumentByPages } from "./chunker";
 import { detectDocument } from "./detector";
 import { parseDocument } from "./parser";
 import { embedTexts } from "./embeddings";
@@ -71,7 +71,7 @@ export async function processQueuedDocument(documentId:string,ownerId:string,job
   try{
     const parsed=await parseDocument(bytes,detection);
     await supabaseRest({path:"document_processing_logs",method:"POST",body:{document_id:documentId,owner_id:ownerId,stage:"parse",status:"completed",metadata:{type:detection.type,pageCount:parsed.metadata.pageCount??null}}});
-    const chunks=chunkDocument(parsed.text,{metadata:{fileName:doc.name,type:detection.type}});
+    const chunks=chunkDocumentByPages(parsed.text,{metadata:{fileName:doc.name,type:detection.type}});
     await supabaseRest({path:"document_ingestion_jobs?id=eq."+encodeURIComponent(jobId),method:"PATCH",body:{progress:45}});
     await supabaseRest({path:"document_processing_logs",method:"POST",body:{document_id:documentId,owner_id:ownerId,stage:"embedding",status:"started",metadata:{chunkCount:chunks.length}}});
     const embeddings=await embedTexts(chunks.map(c=>c.content));
@@ -190,7 +190,7 @@ export async function retryKnowledgeDocument(id:string, userId:string){
     await logDocumentStage(id,userId,"parse","started");
     const parsed=await parseDocument(bytes,detection);
     await logDocumentStage(id,userId,"parse","completed",undefined,{type:detection.type});
-    const chunks=chunkDocument(parsed.text,{metadata:{fileName:doc.name,type:detection.type}});
+    const chunks=chunkDocumentByPages(parsed.text,{metadata:{fileName:doc.name,type:detection.type}});
     await updateIngestionJob(job.id,{progress:45});
     const embeddings=await embedTexts(chunks.map(c=>c.content));
     await logDocumentStage(id,userId,"embedding",embeddings.length===chunks.length?"completed":"warning",embeddings.length===chunks.length?undefined:"Embedding provider is not configured or returned fewer vectors.");
