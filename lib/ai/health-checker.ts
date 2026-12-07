@@ -3,8 +3,13 @@ import "server-only";
 import { supabaseRest } from "../server/supabase-rest";
 import { getRuntimeModels, type RuntimeModel } from "./provider-registry";
 
+const HEALTH_TIMEOUT_MS = 15_000;
+
 async function probe(model: RuntimeModel) {
   const started = Date.now();
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), HEALTH_TIMEOUT_MS);
+
   try {
     const response = await fetch(model.baseUrl.replace(/\/$/, "") + "/chat/completions", {
       method: "POST",
@@ -18,14 +23,22 @@ async function probe(model: RuntimeModel) {
         max_tokens: 1,
       }),
       cache: "no-store",
+      signal: controller.signal,
     });
+
     return {
       healthy: response.ok,
       latencyMs: Date.now() - started,
       errorRate: response.ok ? 0 : 1,
     };
   } catch {
-    return { healthy: false, latencyMs: Date.now() - started, errorRate: 1 };
+    return {
+      healthy: false,
+      latencyMs: Date.now() - started,
+      errorRate: 1,
+    };
+  } finally {
+    clearTimeout(timeout);
   }
 }
 
