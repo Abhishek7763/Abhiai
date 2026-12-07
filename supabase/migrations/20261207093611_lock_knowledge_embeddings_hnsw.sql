@@ -19,6 +19,7 @@ returns table(
 )
 language sql stable security invoker
 set search_path=public,extensions
+set hnsw.iterative_scan='strict_order'
 as $function$
 with semantic as (
   select c.id,c.document_id,c.chunk_index,c.content,c.metadata,
