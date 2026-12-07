@@ -4,6 +4,7 @@ import { chunkDocument } from "./chunker";
 import { detectDocument } from "./detector";
 import { parseDocument } from "./parser";
 import { embedTexts } from "./embeddings";
+import { createIngestionJob, logDocumentStage, updateIngestionJob } from "./jobs";
 
 const BUCKET="abhiai-documents";
 
@@ -67,4 +68,92 @@ export async function listWorkspaces(){
   const supabase=await createClient();
   const {data,error}=await supabase.from("knowledge_workspaces").select("id,name,owner_id,created_at").order("created_at",{ascending:false});
   if(error) throw new Error(error.message); return data??[];
+}
+
+
+export async function getKnowledgeDocument(id:string){
+  const supabase=await createClient();
+  const {data,error}=await supabase.from("knowledge_documents").select("*").eq("id",id).maybeSingle();
+  if(error) throw new Error(error.message);
+  return data;
+}
+
+export async function deleteKnowledgeDocument(id:string){
+  const supabase=await createClient();
+  const {data,error}=await supabase.from("knowledge_documents").select("id,storage_path").eq("id",id).maybeSingle();
+  if(error) throw new Error(error.message);
+  if(!data) throw new Error("Document not found.");
+  const {error:removeError}=await supabase.storage.from(BUCKET).remove([data.storage_path]);
+  if(removeError && !/not found/i.test(removeError.message)) throw new Error(removeError.message);
+  const {error:deleteError}=await supabase.from("knowledge_documents").delete().eq("id",id);
+  if(deleteError) throw new Error(deleteError.message);
+}
+
+export async function createKnowledgeDownloadUrl(id:string){
+  const supabase=await createClient();
+  const {data,error}=await supabase.from("knowledge_documents").select("storage_path").eq("id",id).maybeSingle();
+  if(error) throw new Error(error.message);
+  if(!data) throw new Error("Document not found.");
+  const url=await supabase.storage.from(BUCKET).createSignedUrl(data.storage_path,300);
+  if(url.error) throw new Error(url.error.message);
+  return url.data.signedUrl;
+}
+
+export async function listDocumentLogs(id:string){
+  const supabase=await createClient();
+  const {data,error}=await supabase.from("document_processing_logs").select("*").eq("document_id",id).order("created_at",{ascending:false}).limit(100);
+  if(error) throw new Error(error.message);
+  return data??[];
+}
+
+export async function getDocumentJob(id:string){
+  const supabase=await createClient();
+  const {data,error}=await supabase.from("document_ingestion_jobs").select("*").eq("document_id",id).order("created_at",{ascending:false}).limit(1).maybeSingle();
+  if(error) throw new Error(error.message);
+  return data;
+}
+
+export async function retryKnowledgeDocument(id:string, userId:string){
+  const supabase=await createClient();
+  const {data:doc,error}=await supabase.from("knowledge_documents").select("id,name,storage_path,mime_type,file_type,owner_id").eq("id",id).maybeSingle();
+  if(error) throw new Error(error.message);
+  if(!doc) throw new Error("Document not found.");
+  if(doc.owner_id!==userId) throw new Error("Only the document owner can retry ingestion.");
+
+  const {data:blob,error:downloadError}=await supabase.storage.from(BUCKET).download(doc.storage_path);
+  if(downloadError) throw new Error(downloadError.message);
+
+  const job=await createIngestionJob(id,userId);
+  await updateIngestionJob(job.id,{status:"processing",started_at:new Date().toISOString(),progress:10});
+  await logDocumentStage(id,userId,"retry","started");
+  await supabase.from("knowledge_documents").update({status:"processing"}).eq("id",id);
+
+  try{
+    const bytes=Buffer.from(await blob.arrayBuffer());
+    const detection=detectDocument(doc.name,doc.mime_type);
+    await logDocumentStage(id,userId,"parse","started");
+    const parsed=await parseDocument(bytes,detection);
+    await logDocumentStage(id,userId,"parse","completed",undefined,{type:detection.type});
+    const chunks=chunkDocument(parsed.text,{metadata:{fileName:doc.name,type:detection.type}});
+    await updateIngestionJob(job.id,{progress:45});
+    const embeddings=await embedTexts(chunks.map(c=>c.content));
+    await logDocumentStage(id,userId,"embedding",embeddings.length===chunks.length?"completed":"warning",embeddings.length===chunks.length?undefined:"Embedding provider is not configured or returned fewer vectors.");
+    await supabase.from("knowledge_chunks").delete().eq("document_id",id);
+    if(chunks.length){
+      const rows=chunks.map((c,i)=>({document_id:id,chunk_index:i,content:c.content,metadata:c.metadata,embedding:embeddings[i]?.length?embeddings[i]:null}));
+      const {error:chunkError}=await supabase.from("knowledge_chunks").insert(rows);
+      if(chunkError) throw new Error(chunkError.message);
+    }
+    const status=embeddings.length===chunks.length&&chunks.length>0?"ready":"awaiting_embedding";
+    await supabase.from("knowledge_documents").update({status,metadata:{...parsed.metadata,warnings:parsed.warnings,tableCount:parsed.tables.length,attachmentCount:parsed.attachments.length},processed_at:new Date().toISOString()}).eq("id",id);
+    await updateIngestionJob(job.id,{status:"completed",progress:100,finished_at:new Date().toISOString()});
+    await logDocumentStage(id,userId,"retry","completed");
+    return {ok:true,status,chunkCount:chunks.length,embeddedCount:embeddings.length};
+  }catch(error){
+    const message=error instanceof Error?error.message:"Retry failed.";
+    await supabase.from("knowledge_documents").update({status:"failed",metadata:{error:message}}).eq("id",id);
+    await updateIngestionJob(job.id,{status:"failed",progress:100,error_message:message,finished_at:new Date().toISOString()}).catch(()=>undefined);
+    await logDocumentStage(id,userId,"retry","failed",message).catch(()=>undefined);
+    throw error;
+  }
 }
