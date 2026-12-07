@@ -29,21 +29,28 @@ async function probe(model: RuntimeModel) {
   }
 }
 
-export async function checkModelHealth(model: RuntimeModel) {
-  const result = await probe(model);
+export async function recordModelOutcome(
+  model: RuntimeModel,
+  input: { healthy: boolean; latencyMs: number; errorRate?: number },
+) {
   await supabaseRest({
     path: "model_health",
     method: "POST",
     body: {
       model_id: model.id,
-      healthy: result.healthy,
-      latency_ms: result.latencyMs,
-      error_rate: result.errorRate,
+      healthy: input.healthy,
+      latency_ms: Math.max(0, Math.round(input.latencyMs)),
+      error_rate: input.errorRate ?? (input.healthy ? 0 : 1),
       last_checked_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     },
     prefer: "resolution=merge-duplicates,return=representation",
   });
+}
+
+export async function checkModelHealth(model: RuntimeModel) {
+  const result = await probe(model);
+  await recordModelOutcome(model, result);
   return { modelId: model.id, ...result };
 }
 
