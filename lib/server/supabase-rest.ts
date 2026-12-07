@@ -4,6 +4,7 @@ type SupabaseRestOptions = {
   path: string;
   method?: "GET" | "POST" | "PATCH";
   body?: unknown;
+  prefer?: string;
 };
 
 function getConfig() {
@@ -13,7 +14,7 @@ function getConfig() {
   return { url, serviceKey };
 }
 
-export async function supabaseRest<T>({ path, method = "GET", body }: SupabaseRestOptions): Promise<T> {
+export async function supabaseRest<T>({ path, method = "GET", body, prefer }: SupabaseRestOptions): Promise<T> {
   const { url, serviceKey } = getConfig();
   const response = await fetch(url + "/rest/v1/" + path, {
     method,
@@ -22,7 +23,7 @@ export async function supabaseRest<T>({ path, method = "GET", body }: SupabaseRe
       Authorization: "Bearer " + serviceKey,
       "Content-Type": "application/json",
       Accept: "application/json",
-      Prefer: "return=representation",
+      Prefer: prefer ?? "return=representation",
     },
     body: body === undefined ? undefined : JSON.stringify(body),
     cache: "no-store",
