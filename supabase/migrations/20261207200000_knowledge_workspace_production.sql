@@ -69,31 +69,8 @@ create index if not exists ingestion_jobs_owner_status_idx
 create index if not exists processing_logs_document_created_idx
   on public.document_processing_logs(document_id, created_at desc);
 
-create or replace function public.validate_knowledge_embedding_dimension()
-returns trigger
-language plpgsql
-security invoker
-set search_path = public, extensions
-as $$
-declare expected integer;
-begin
-  if new.embedding is null then return new; end if;
-  select dimensions into expected
-  from public.embedding_configs
-  where enabled = true and dimensions is not null
-  order by updated_at desc
-  limit 1;
-  if expected is not null and vector_dims(new.embedding) <> expected then
-    raise exception 'Embedding dimension mismatch: expected %, received %', expected, vector_dims(new.embedding);
-  end if;
-  return new;
-end;
-$$;
-
-drop trigger if exists knowledge_embedding_dimension_guard on public.knowledge_chunks;
-create trigger knowledge_embedding_dimension_guard
-before insert or update of embedding on public.knowledge_chunks
-for each row execute function public.validate_knowledge_embedding_dimension();
+-- Embedding dimensions are validated in the server-side embedding adapter before writes.
+-- The vector column remains dimensionless until a single embedding model is selected.
 
 -- The vector column intentionally remains dimensionless until an embedding model is selected.
 -- Once embedding_configs.dimensions is known, create a dimension-specific HNSW index:
