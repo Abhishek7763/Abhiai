@@ -2,7 +2,7 @@ import "server-only";
 
 type SupabaseRestOptions = {
   path: string;
-  method?: "GET" | "POST" | "PATCH";
+  method?: "GET" | "POST" | "PATCH" | "DELETE";
   body?: unknown;
   prefer?: string;
 };
