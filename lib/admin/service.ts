@@ -107,7 +107,7 @@ export async function createModel(input: {
   enabled?: boolean;
 }) {
   const { user } = await assertAdmin();
-  const result = await supabaseRest({
+  const result = await supabaseRest<Array<{ id: string }>>({
     path: "models",
     method: "POST",
     body: {
@@ -134,7 +134,7 @@ export async function createGroup(input: {
   enabled?: boolean;
 }) {
   const { user } = await assertAdmin();
-  const result = await supabaseRest({
+  const result = await supabaseRest<Array<{ id: string }>>({
     path: "model_groups",
     method: "POST",
     body: {
@@ -154,7 +154,7 @@ export async function addGroupMember(input: {
   priority?: number;
 }) {
   const { user } = await assertAdmin();
-  const result = await supabaseRest({
+  const result = await supabaseRest<Array<{ id: string }>>({
     path: "model_group_members",
     method: "POST",
     body: {
@@ -179,7 +179,7 @@ export async function createRoutingRule(input: {
   enabled?: boolean;
 }) {
   const { user } = await assertAdmin();
-  const result = await supabaseRest({
+  const result = await supabaseRest<Array<{ id: string }>>({
     path: "routing_rules",
     method: "POST",
     body: {
@@ -232,7 +232,7 @@ export async function updateAdminResource(resource: string, id: string, values: 
   const table = allowed[resource];
   if (!table) throw new Error("Unsupported admin resource.");
 
-  const result = await supabaseRest({
+  const result = await supabaseRest<Array<{ id: string }>>({
     path: table + "?id=eq." + encodeURIComponent(id),
     method: "PATCH",
     body: values,
@@ -255,7 +255,7 @@ export async function deleteAdminResource(resource: string, id: string) {
   const table = allowed[resource];
   if (!table) throw new Error("Unsupported admin resource.");
 
-  const result = await supabaseRest({
+  const result = await supabaseRest<Array<{ id: string }>>({
     path: table + "?id=eq." + encodeURIComponent(id),
     method: "DELETE",
   });
