@@ -137,3 +137,20 @@ export async function deleteConversation(id: string) {
   const { error } = await supabase.from("conversations").delete().eq("id", id);
   if (error) throw new Error(error.message);
 }
+
+
+export async function updateMessageUsage(
+  id: string,
+  input: { inputTokens?: number; outputTokens?: number },
+) {
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("messages")
+    .update({
+      input_tokens: input.inputTokens ?? 0,
+      output_tokens: input.outputTokens ?? 0,
+    })
+    .eq("id", id);
+
+  if (error) throw new Error(error.message);
+}
