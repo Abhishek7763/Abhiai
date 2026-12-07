@@ -38,6 +38,7 @@ export type RuntimeModel = ModelDefinition & {
   providerSlug: string;
   baseUrl: string;
   apiKey: string;
+  adapter: "gemini" | "openrouter" | "openai-compatible";
 };
 
 function resolveSecret(secretRef: string) {
@@ -62,6 +63,11 @@ export async function getRuntimeModels(): Promise<RuntimeModel[]> {
     const key = keyMap.get(model.provider_id);
     if (!provider || !key || !provider.base_url) return [];
     try {
+      const adapter = provider.slug === "gemini"
+        ? "gemini"
+        : provider.slug === "openrouter"
+          ? "openrouter"
+          : "openai-compatible";
       return [{
         id: model.id,
         providerId: provider.id,
@@ -75,6 +81,7 @@ export async function getRuntimeModels(): Promise<RuntimeModel[]> {
         providerSlug: provider.slug,
         baseUrl: provider.base_url,
         apiKey: resolveSecret(key.secret_ref),
+        adapter,
       }];
     } catch {
       return [];
