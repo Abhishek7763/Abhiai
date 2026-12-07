@@ -17,12 +17,13 @@ import {
   deleteAdminResource,
   upsertHealth,
 } from "@/lib/admin/service";
+import { createEmbeddingConfig, listEmbeddingConfigs } from "@/lib/documents/admin";
 import { requireAdmin } from "@/lib/supabase/auth";
 
 export async function GET() {
   try {
     await requireAdmin();
-    const [providers, providerKeys, models, groups, routingRules, health, auditLogs] =
+    const [providers, providerKeys, models, groups, routingRules, health, auditLogs, embeddingConfigs] =
       await Promise.all([
         listProviders(),
         listProviderKeys(),
@@ -31,6 +32,7 @@ export async function GET() {
         listRoutingRules(),
         listHealth(),
         listAuditLogs(),
+        listEmbeddingConfigs(),
       ]);
 
     return NextResponse.json({
@@ -41,6 +43,7 @@ export async function GET() {
       routingRules,
       health,
       auditLogs,
+      embeddingConfigs,
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Admin access denied.";
@@ -57,6 +60,11 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
 
     switch (body?.resource) {
+      case "embedding_config":
+        return NextResponse.json({data:await createEmbeddingConfig({
+          name:String(body.name??""),baseUrl:String(body.baseUrl??""),model:String(body.model??""),
+          secretRef:String(body.secretRef??""),dimensions:body.dimensions==null?null:Number(body.dimensions),enabled:body.enabled!==false
+        })},{status:201});
       case "provider":
         return NextResponse.json({
           data: await createProvider({
