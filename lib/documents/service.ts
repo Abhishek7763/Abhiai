@@ -60,6 +60,14 @@ export async function processQueuedDocument(documentId:string,ownerId:string,job
     path:"knowledge_documents?id=eq."+encodeURIComponent(documentId)+"&owner_id=eq."+encodeURIComponent(ownerId)+"&select=id,name,storage_path,mime_type,file_type,workspace_id,owner_id&limit=1"
   });
   const doc=docs[0]; if(!doc) throw new Error("Document not found.");
+
+  // Queue delivery is at-least-once. If a previous worker attempt already
+  // completed this document, make the retry idempotent and acknowledge it.
+  const existingJobs=await supabaseRest<Array<{status:string}>>({
+    path:"document_ingestion_jobs?document_id=eq."+encodeURIComponent(documentId)+"&id=eq."+encodeURIComponent(jobId)+"&select=status&limit=1"
+  });
+  if(existingJobs[0]?.status==="completed") return {status:"ready",chunkCount:0,embeddedCount:0,alreadyProcessed:true};
+
   const base=process.env.SUPABASE_URL?.replace(/\/$/,""); const key=process.env.SUPABASE_SECRET_KEY??process.env.SUPABASE_SERVICE_ROLE_KEY;
   if(!base||!key) throw new Error("Supabase server configuration is missing.");
   const storage=await fetch(base+"/storage/v1/object/"+BUCKET+"/"+doc.storage_path,{headers:{apikey:key,Authorization:"Bearer "+key},cache:"no-store"});
