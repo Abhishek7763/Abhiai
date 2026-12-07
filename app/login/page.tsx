@@ -4,7 +4,6 @@ import { FormEvent, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 
 export default function LoginPage() {
-  const supabase = createClient();
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -15,6 +14,7 @@ export default function LoginPage() {
     event.preventDefault();
     setBusy(true);
     setMessage("");
+    const supabase = createClient();
 
     const result =
       mode === "login"
