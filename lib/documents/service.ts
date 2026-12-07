@@ -8,7 +8,7 @@ import { createIngestionJob, logDocumentStage, updateIngestionJob } from "./jobs
 
 const BUCKET="abhiai-documents";
 
-async function ensureBucket(){
+export async function ensureKnowledgeBucket(){
   const url=process.env.SUPABASE_URL?.replace(/\/$/,"");
   const key=process.env.SUPABASE_SECRET_KEY??process.env.SUPABASE_SERVICE_ROLE_KEY;
   if(!url||!key) throw new Error("Supabase server configuration is missing.");
