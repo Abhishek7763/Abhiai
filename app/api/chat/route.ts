@@ -101,7 +101,7 @@ export async function POST(request: NextRequest) {
       previous.filter((message) => message.role !== "tool"),
       input,
       mode,
-      candidates[0].model.contextWindow,
+      candidates[0].model.contextWindow ?? 128000,
     );
     let knowledgeContext = "";
     let knowledgeSources: Array<{documentId:string;documentName:string;chunkIndex:number;similarity:number;page:number|null}> = [];
