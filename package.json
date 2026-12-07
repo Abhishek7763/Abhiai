@@ -17,7 +17,8 @@
     "zod": "latest",
     "@supabase/ssr": "latest",
     "@supabase/supabase-js": "latest",
-    "officeparser": "8.9.0"
+    "officeparser": "8.9.0",
+    "node-xlsx": "0.25.0"
   },
   "devDependencies": {
     "@types/node": "latest",
