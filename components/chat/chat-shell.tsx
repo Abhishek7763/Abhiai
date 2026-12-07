@@ -15,6 +15,7 @@ type Message = {
   id: string;
   role: "system" | "user" | "assistant" | "tool";
   content: string;
+  sources?: Array<{documentId:string;documentName:string;chunkIndex:number;similarity:number}>;
 };
 
 export function ChatShell({
@@ -83,8 +84,6 @@ export function ChatShell({
         return;
       }
       conversationId = data.conversation.id;
-      setMessages((current) => { const copy=[...current]; const last=copy.length-1; if(last>=0 && copy[last].role==="assistant") copy[last]={...copy[last],sources:ragSources}; return copy; });
-
       setConversations((current) => [data.conversation, ...current]);
       setActiveId(conversationId);
     }
@@ -149,6 +148,8 @@ export function ChatShell({
           }
         }
       }
+
+      setMessages((current) => { const copy=[...current]; const last=copy.length-1; if(last>=0 && copy[last].role==="assistant") copy[last]={...copy[last],sources:ragSources}; return copy; });
 
       setConversations((current) =>
         current.map((conversation) =>
