@@ -43,7 +43,7 @@ export async function routeModels(
   limit = 4,
   options?: { mode?: "saver" | "balanced" | "quality"; estimatedInputTokens?: number },
 ): Promise<RoutingDecision[]> {
-  const [models, groups, members, health, settings] = await Promise.all([
+  const [models, groups, members, health, settings, routingRules] = await Promise.all([
     getRuntimeModels(),
     supabaseRest<GroupRow[]>({
       path: "model_groups?enabled=eq.true&select=id,slug,enabled",
