@@ -31,6 +31,7 @@ export async function routeModels(
   required: Capability[],
   preferredGroup = "abhi-default",
   limit = 4,
+  options?: { mode?: "saver" | "balanced" | "quality"; estimatedInputTokens?: number },
 ): Promise<RoutingDecision[]> {
   const [models, groups, members, health, settings] = await Promise.all([
     getRuntimeModels(),
@@ -49,6 +50,8 @@ export async function routeModels(
   ]);
 
   const maxRetries = Math.max(0, Math.min(5, Number(settings[0]?.value?.max_retries ?? 2)));
+  const mode = options?.mode ?? "balanced";
+  const estimatedInputTokens = options?.estimatedInputTokens ?? 0;
   const group = groups.find((g) => g.slug === preferredGroup) ??
     groups.find((g) => g.slug === "abhi-default");
   const healthMap = new Map(health.map((h) => [h.model_id, h]));
@@ -67,16 +70,26 @@ export async function routeModels(
         score(b.model, healthMap.get(b.model.id), b.memberPriority),
     );
 
+  const modeAdjusted = (model: RuntimeModel) => {
+    const capabilityPenalty = mode === "saver" && model.capabilities.includes("reasoning") ? 40 : 0;
+    const qualityBonus = mode === "quality" && model.capabilities.includes("reasoning") ? -40 : 0;
+    const contextPenalty = estimatedInputTokens > 0 && model.contextWindow < estimatedInputTokens ? 100000 : 0;
+    return capabilityPenalty + qualityBonus + contextPenalty;
+  };
+  const rankedScore = (candidate: { model: RuntimeModel; memberPriority: number }) =>
+    score(candidate.model, healthMap.get(candidate.model.id), candidate.memberPriority) + modeAdjusted(candidate.model);
+
   const globalCandidates = models
     .filter((m) => required.every((cap) => m.capabilities.includes(cap)))
     .sort(
       (a, b) =>
-        score(a, healthMap.get(a.id), 0) -
-        score(b, healthMap.get(b.id), 0),
+        rankedScore({ model: a, memberPriority: 0 }) -
+        rankedScore({ model: b, memberPriority: 0 }),
     )
     .map((model) => ({ model, memberPriority: 0 }));
 
   const seen = new Set(groupCandidates.map((candidate) => candidate.model.id));
+  groupCandidates.sort((a,b) => rankedScore(a) - rankedScore(b));
   const ranked = [
     ...groupCandidates,
     ...globalCandidates.filter((candidate) => !seen.has(candidate.model.id)),
@@ -94,6 +107,7 @@ export async function routeModels(
 export async function routeModel(
   required: Capability[],
   preferredGroup = "abhi-default",
+  options?: { mode?: "saver" | "balanced" | "quality"; estimatedInputTokens?: number },
 ): Promise<RoutingDecision | null> {
-  return (await routeModels(required, preferredGroup, 1))[0] ?? null;
+  return (await routeModels(required, preferredGroup, 4, options))[0] ?? null;
 }
