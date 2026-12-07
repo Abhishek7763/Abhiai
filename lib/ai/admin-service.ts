@@ -26,15 +26,11 @@ export async function listAdminProviders() {
 }
 
 export async function listAdminModels() {
-  return supabaseRest({
-    path: "models?select=*&order=priority.asc,created_at.asc",
-  });
+  return supabaseRest({ path: "models?select=*&order=priority.asc,created_at.asc" });
 }
 
 export async function listAdminGroups() {
-  return supabaseRest({
-    path: "model_groups?select=*&order=priority.asc,created_at.asc",
-  });
+  return supabaseRest({ path: "model_groups?select=*&order=created_at.asc" });
 }
 
 export async function upsertModel(input: AdminModelInput) {
@@ -44,16 +40,23 @@ export async function upsertModel(input: AdminModelInput) {
     body: {
       provider_id: input.providerId,
       model_key: input.key,
-      display_name: input.displayName,
+      label: input.displayName,
       capabilities: input.capabilities ?? [],
       context_window: input.contextWindow ?? 128000,
       priority: input.priority ?? 100,
       enabled: input.enabled ?? true,
     },
+    prefer: "resolution=merge-duplicates,return=representation",
   });
 }
 
-export async function writeAuditLog(actorUserId: string, action: string, resourceType: string, resourceId?: string, metadata: Record<string, unknown> = {}) {
+export async function writeAuditLog(
+  actorUserId: string,
+  action: string,
+  resourceType: string,
+  resourceId?: string,
+  metadata: Record<string, unknown> = {},
+) {
   return supabaseRest({
     path: "audit_logs",
     method: "POST",
