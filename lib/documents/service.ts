@@ -43,13 +43,19 @@ export async function ingestDocument(input:{file:File;workspaceId?:string|null;u
     metadata:{...parsed.metadata,warnings:parsed.warnings,tableCount:parsed.tables.length,attachmentCount:parsed.attachments.length}
   }).select("*").single();
   if(error){await supabase.storage.from(BUCKET).remove([path]).catch(()=>undefined);throw new Error(error.message);}
+  const job=await createIngestionJob(document.id,input.userId);
+  await updateIngestionJob(job.id,{status:"processing",started_at:new Date().toISOString(),progress:20});
+  await logDocumentStage(document.id,input.userId,"parse","completed",undefined,{type:detection.type});
   if(chunks.length){
     const rows=chunks.map((c,i)=>({document_id:document.id,chunk_index:i,content:c.content,metadata:c.metadata,embedding:embeddings[i]?.length?embeddings[i]:null}));
     const {error:chunkError}=await supabase.from("knowledge_chunks").insert(rows);
     if(chunkError) throw new Error(chunkError.message);
   }
-  await supabase.from("knowledge_documents").update({processed_at:new Date().toISOString()}).eq("id",document.id);
-  return {document,chunkCount:chunks.length,embeddedCount:embeddings.length,detection,warnings:parsed.warnings};
+  const finalStatus=embeddings.length===chunks.length&&chunks.length>0?"ready":"awaiting_embedding";
+  await supabase.from("knowledge_documents").update({status:finalStatus,processed_at:new Date().toISOString()}).eq("id",document.id);
+  await updateIngestionJob(job.id,{status:"completed",progress:100,finished_at:new Date().toISOString()});
+  await logDocumentStage(document.id,input.userId,"ingestion","completed",undefined,{chunkCount:chunks.length,embeddedCount:embeddings.length});
+  return {document:{...document,status:finalStatus},chunkCount:chunks.length,embeddedCount:embeddings.length,detection,warnings:parsed.warnings};
 }
 export async function listKnowledgeDocuments(workspaceId?:string|null){
   const supabase=await createClient(); let query=supabase.from("knowledge_documents").select("id,name,file_type,mime_type,size_bytes,status,metadata,created_at,processed_at,workspace_id").order("created_at",{ascending:false});
