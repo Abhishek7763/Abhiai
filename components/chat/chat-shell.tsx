@@ -15,7 +15,7 @@ type Message = {
   id: string;
   role: "system" | "user" | "assistant" | "tool";
   content: string;
-  sources?: Array<{documentId:string;documentName:string;chunkIndex:number;similarity:number}>;
+  sources?: Array<{documentId:string;documentName:string;chunkIndex:number;similarity:number;page:number|null}>;
 };
 
 export function ChatShell({
@@ -231,7 +231,7 @@ export function ChatShell({
               <div key={message.id} className={message.role === "user" ? "ml-auto max-w-2xl rounded-2xl bg-white/10 p-4" : "max-w-3xl rounded-2xl border border-white/10 bg-white/[0.03] p-4"}>
                 <p className="mb-2 text-xs uppercase tracking-wide text-white/30">{message.role}</p>
                 <div className="whitespace-pre-wrap text-sm leading-7 text-white/80">{message.content}</div>
-                {message.sources?.length ? <div className="mt-3 flex flex-wrap gap-2">{message.sources.map((source)=><span key={source.documentId+"-"+source.chunkIndex} className="rounded-full border border-white/10 px-2 py-1 text-[11px] text-white/45">{source.documentName} · #{source.chunkIndex+1}</span>)}</div> : null}
+                {message.sources?.length ? <div className="mt-3 flex flex-wrap gap-2">{message.sources.map((source)=><a key={source.documentId+"-"+source.chunkIndex} href={"/knowledge/documents/"+source.documentId+"?chunk="+source.chunkIndex} className="rounded-full border border-white/10 px-2 py-1 text-[11px] text-white/45 hover:bg-white/5 hover:text-white">{source.documentName} · {source.page ? "page "+source.page : "chunk "+(source.chunkIndex+1)}</a>)}</div> : null}
               </div>
             ))}
           </div>
