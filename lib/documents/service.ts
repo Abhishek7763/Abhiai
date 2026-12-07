@@ -31,7 +31,7 @@ export async function ingestDocument(input:{file:File;workspaceId?:string|null;u
     const {data,error}=await supabase.from("knowledge_workspaces").select("id").eq("id",workspaceId).maybeSingle();
     if(error) throw new Error(error.message); if(!data) throw new Error("Workspace not found or not accessible.");
   }
-  await ensureBucket();
+  await ensureKnowledgeBucket();
   const safeName=input.file.name.replace(/[^a-zA-Z0-9._-]+/g,"_");
   const storagePath=`${input.userId}/${workspaceId??"personal"}/${crypto.randomUUID()}-${safeName}`;
   const {error:uploadError}=await supabase.storage.from(BUCKET).upload(storagePath,bytes,{contentType:input.file.type||"application/octet-stream",upsert:false});
