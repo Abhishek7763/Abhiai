@@ -13,6 +13,11 @@ export async function POST(request:NextRequest){
   const detection=detectDocument(name,mimeType);if(!detection.supported)return Response.json({error:"Unsupported document format."},{status:400});
   const supabase=await createClient();
   if(workspaceId){const {data}=await supabase.from("knowledge_workspaces").select("id").eq("id",workspaceId).maybeSingle();if(!data)return Response.json({error:"Workspace not found or not accessible."},{status:403});}
+  const storageUrl=process.env.SUPABASE_URL?.replace(/\/$/,"");
+  const storageKey=process.env.SUPABASE_SECRET_KEY??process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if(!storageUrl||!storageKey) throw new Error("Supabase server configuration is missing.");
+  const objectCheck=await fetch(storageUrl+"/storage/v1/object/"+BUCKET+"/"+path,{method:"HEAD",headers:{apikey:storageKey,Authorization:"Bearer "+storageKey},cache:"no-store"});
+  if(!objectCheck.ok) return Response.json({error:"Uploaded object was not found in storage."},{status:400});
   const {data:document,error}=await supabase.from("knowledge_documents").insert({owner_id:user.id,workspace_id:workspaceId,name,mime_type:mimeType,file_type:detection.type,size_bytes:size,storage_path:path,status:"processing",metadata:{ingestion:"queued",upload:"resumable"}}).select("*").single();
   if(error)throw new Error(error.message);
   const job=await createIngestionJob(document.id,user.id);await enqueueIngestionJob(job.id,document.id,user.id);await logDocumentStage(document.id,user.id,"upload","completed",undefined,{resumable:true});
