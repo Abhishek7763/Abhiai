@@ -29,3 +29,23 @@ export async function getUserQuotaSnapshot(userId: string): Promise<QuotaSnapsho
     { userId, inputTokens: 0, outputTokens: 0, totalTokens: 0, estimatedCostUsd: 0 },
   );
 }
+
+
+export async function getModelQuotaSnapshot(modelId: string) {
+  const rows = await supabaseRest<Array<{
+    input_tokens: number;
+    output_tokens: number;
+    estimated_cost_usd: number;
+  }>>({
+    path: `usage_logs?model_id=eq.${encodeURIComponent(modelId)}&select=input_tokens,output_tokens,estimated_cost_usd`,
+  });
+
+  return rows.reduce(
+    (acc, row) => ({
+      inputTokens: acc.inputTokens + Number(row.input_tokens || 0),
+      outputTokens: acc.outputTokens + Number(row.output_tokens || 0),
+      estimatedCostUsd: acc.estimatedCostUsd + Number(row.estimated_cost_usd || 0),
+    }),
+    { inputTokens: 0, outputTokens: 0, estimatedCostUsd: 0 },
+  );
+}
