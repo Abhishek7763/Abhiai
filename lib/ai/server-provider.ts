@@ -1,5 +1,7 @@
 import "server-only";
 
+import { getProviderAdapter } from "./adapters";
+
 export type ChatMessage = {
   role: "system" | "user" | "assistant";
   content: string;
@@ -9,6 +11,7 @@ export type ProviderRuntimeConfig = {
   baseUrl: string;
   apiKey: string;
   model: string;
+  adapter: "gemini" | "openrouter" | "openai-compatible";
 };
 
 export async function streamProviderChat(
@@ -16,27 +19,7 @@ export async function streamProviderChat(
   override?: ProviderRuntimeConfig,
 ) {
   const config = override ?? getEnvConfig();
-
-  const response = await fetch(config.baseUrl.replace(/\/$/, "") + "/chat/completions", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: "Bearer " + config.apiKey,
-    },
-    body: JSON.stringify({
-      model: config.model,
-      messages,
-      stream: true,
-    }),
-    cache: "no-store",
-  });
-
-  if (!response.ok || !response.body) {
-    const detail = await response.text().catch(() => "");
-    throw new Error("Provider request failed (" + response.status + "): " + detail.slice(0, 500));
-  }
-
-  return response.body;
+  return getProviderAdapter(config).streamChat(messages, config);
 }
 
 function getEnvConfig(): ProviderRuntimeConfig {
@@ -50,5 +33,5 @@ function getEnvConfig(): ProviderRuntimeConfig {
     );
   }
 
-  return { baseUrl, apiKey, model };
+  return { baseUrl, apiKey, model, adapter: "openai-compatible" };
 }
