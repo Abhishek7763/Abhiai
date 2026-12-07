@@ -48,3 +48,10 @@ export async function supabaseRest<T>({
 
   return (await response.json()) as T;
 }
+
+export async function supabaseRpc<T>(name:string,body:Record<string,unknown>):Promise<T>{
+  const {url,secretKey}=getConfig();
+  const response=await fetch(url+"/rest/v1/rpc/"+name,{method:"POST",headers:{apikey:secretKey,Authorization:"Bearer "+secretKey,"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify(body),cache:"no-store"});
+  if(!response.ok){const detail=await response.text().catch(()=>"" );throw new Error("Supabase RPC failed ("+response.status+"): "+detail.slice(0,400));}
+  return await response.json() as T;
+}
