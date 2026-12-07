@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
+import { KnowledgePicker } from "@/components/knowledge/knowledge-picker";
 
 type Conversation = {
   id: string;
@@ -29,6 +30,8 @@ export function ChatShell({
   const [input, setInput] = useState("");
   const [status, setStatus] = useState<"idle" | "streaming" | "error">("idle");
   const [error, setError] = useState("");
+  const [knowledgeWorkspaceId, setKnowledgeWorkspaceId] = useState<string | null>(null);
+  const [knowledgeDocumentIds, setKnowledgeDocumentIds] = useState<string[]>([]);
 
   useEffect(() => {
     if (!activeId) {
@@ -80,6 +83,8 @@ export function ChatShell({
         return;
       }
       conversationId = data.conversation.id;
+      setMessages((current) => { const copy=[...current]; const last=copy.length-1; if(last>=0 && copy[last].role==="assistant") copy[last]={...copy[last],sources:ragSources}; return copy; });
+
       setConversations((current) => [data.conversation, ...current]);
       setActiveId(conversationId);
     }
@@ -97,13 +102,17 @@ export function ChatShell({
       const response = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message, conversationId }),
+        body: JSON.stringify({ message, conversationId, workspaceId: knowledgeWorkspaceId, documentIds: knowledgeDocumentIds }),
       });
 
       if (!response.ok || !response.body) {
         const data = await response.json().catch(() => null);
         throw new Error(data?.error ?? "AI request failed.");
       }
+
+      const sourceHeader = response.headers.get("X-AbhiAI-RAG-Sources");
+      let ragSources: Message["sources"] = [];
+      if (sourceHeader) { try { ragSources = JSON.parse(decodeURIComponent(sourceHeader)); } catch {} }
 
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
@@ -221,6 +230,7 @@ export function ChatShell({
               <div key={message.id} className={message.role === "user" ? "ml-auto max-w-2xl rounded-2xl bg-white/10 p-4" : "max-w-3xl rounded-2xl border border-white/10 bg-white/[0.03] p-4"}>
                 <p className="mb-2 text-xs uppercase tracking-wide text-white/30">{message.role}</p>
                 <div className="whitespace-pre-wrap text-sm leading-7 text-white/80">{message.content}</div>
+                {message.sources?.length ? <div className="mt-3 flex flex-wrap gap-2">{message.sources.map((source)=><span key={source.documentId+"-"+source.chunkIndex} className="rounded-full border border-white/10 px-2 py-1 text-[11px] text-white/45">{source.documentName} · #{source.chunkIndex+1}</span>)}</div> : null}
               </div>
             ))}
           </div>
@@ -233,7 +243,7 @@ export function ChatShell({
               className="min-h-24 w-full resize-none bg-transparent p-3 text-sm outline-none placeholder:text-white/25"
             />
             <div className="flex items-center justify-between px-2 pb-1">
-              <span className="text-xs text-white/35">{error || (status === "streaming" ? "Thinking…" : "AI calls stay server-side.")}</span>
+              <div className="flex items-center gap-2"><KnowledgePicker onChange={(workspaceId,documentIds)=>{setKnowledgeWorkspaceId(workspaceId);setKnowledgeDocumentIds(documentIds)}} /><span className="text-xs text-white/35">{error || (status === "streaming" ? "Thinking…" : "AI calls stay server-side.")}</span></div>
               <button disabled={!input.trim() || status === "streaming"} className="rounded-xl bg-white px-4 py-2 text-sm font-medium text-black disabled:opacity-30">
                 {status === "streaming" ? "Thinking…" : "Send"}
               </button>
