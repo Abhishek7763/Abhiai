@@ -10,6 +10,8 @@ import { routeModels } from "@/lib/ai/router-v2";
 import { planRequest } from "@/lib/ai/runtime";
 import { logUsage } from "@/lib/ai/usage-logger";
 import { recordModelOutcome } from "@/lib/ai/health-checker";
+import { buildContext } from "@/lib/ai/context-engine";
+import { chooseMode, estimateCostUsd, estimateTokens, normalizeTokenMode } from "@/lib/ai/token-intelligence";
 import { getCurrentUser } from "@/lib/supabase/auth";
 
 export const runtime = "nodejs";
@@ -73,10 +75,14 @@ export async function POST(request: NextRequest) {
     });
 
     const plan = planRequest(input);
+    const requestedMode = normalizeTokenMode(body?.tokenMode);
+    const mode = chooseMode(requestedMode, estimateTokens(input), plan.task.complexity);
+    const estimatedInputTokens = estimateTokens(previous.map((m) => m.content).join("\\n") + "\\n" + input);
     const candidates = await routeModels(
       plan.task.capabilities,
       conversation.model_group_slug ?? plan.preferredGroup,
       4,
+      { mode, estimatedInputTokens },
     );
 
     if (!candidates.length) {
@@ -86,14 +92,16 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const messages = previous
-      .filter((message) => message.role !== "tool")
-      .slice(-30)
-      .map((message) => ({
-        role: message.role === "system" ? "system" : message.role,
-        content: message.content,
-      }));
-
+    const contextPlan = buildContext(
+      previous.filter((message) => message.role !== "tool"),
+      input,
+      mode,
+      candidates[0].model.contextWindow,
+    );
+    const messages = contextPlan.messages.map((message) => ({
+      role: message.role === "system" ? "system" : message.role,
+      content: message.content,
+    }));
     messages.push({ role: "user", content: input });
 
     let selected:
@@ -163,6 +171,15 @@ export async function POST(request: NextRequest) {
     let buffer = "";
     let assistantText = "";
     let usage: ParsedUsage | null = null;
+    const selectedPricing = await (async () => {
+      try {
+        const { supabaseRest } = await import("@/lib/server/supabase-rest");
+        const rows = await supabaseRest<Array<{input_usd_per_million:number;output_usd_per_million:number}>>({
+          path: `model_pricing?model_id=eq.${encodeURIComponent(selected.model.id)}&select=input_usd_per_million,output_usd_per_million&limit=1`,
+        });
+        return rows[0] ?? { input_usd_per_million: 0, output_usd_per_million: 0 };
+      } catch { return { input_usd_per_million: 0, output_usd_per_million: 0 }; }
+    })();
 
     const stream = new ReadableStream<Uint8Array>({
       async start(controller) {
@@ -220,6 +237,8 @@ export async function POST(request: NextRequest) {
             outputTokens: usage?.outputTokens ?? 0,
             latencyMs: Date.now() - started,
             status: "success",
+            estimatedCostUsd: estimateCostUsd(usage?.inputTokens ?? contextPlan.estimatedTokens, usage?.outputTokens ?? 0, selectedPricing.input_usd_per_million, selectedPricing.output_usd_per_million),
+            tokenMode: mode,
           }).catch(() => undefined);
 
           controller.close();
@@ -238,6 +257,7 @@ export async function POST(request: NextRequest) {
             outputTokens: usage?.outputTokens ?? 0,
             latencyMs: Date.now() - started,
             status: "error",
+            tokenMode: mode,
           }).catch(() => undefined);
 
           controller.error(error);
