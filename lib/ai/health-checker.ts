@@ -19,8 +19,11 @@ async function probe(model: RuntimeModel) {
       }),
       cache: "no-store",
     });
-    const latencyMs = Date.now() - started;
-    return { healthy: response.ok, latencyMs, errorRate: response.ok ? 0 : 1 };
+    return {
+      healthy: response.ok,
+      latencyMs: Date.now() - started,
+      errorRate: response.ok ? 0 : 1,
+    };
   } catch {
     return { healthy: false, latencyMs: Date.now() - started, errorRate: 1 };
   }
@@ -29,7 +32,7 @@ async function probe(model: RuntimeModel) {
 export async function checkModelHealth(model: RuntimeModel) {
   const result = await probe(model);
   await supabaseRest({
-    path: "model_health?on_conflict=model_id",
+    path: "model_health",
     method: "POST",
     body: {
       model_id: model.id,
@@ -39,6 +42,7 @@ export async function checkModelHealth(model: RuntimeModel) {
       last_checked_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     },
+    prefer: "resolution=merge-duplicates,return=representation",
   });
   return { modelId: model.id, ...result };
 }
