@@ -52,6 +52,10 @@ export default {
             });
             results.push({ messageId: row.msg_id, status: "archived", error: body || response.statusText, archiveError: archiveError?.message ?? null });
           } else {
+            await ctx.supabaseAdmin.rpc("set_document_ingestion_visibility", {
+              message_id: row.msg_id,
+              visibility_seconds: Math.min(900, 30 * (2 ** Math.max(0, row.read_ct - 1))),
+            });
             results.push({ messageId: row.msg_id, status: "retry", error: body || response.statusText, readCount: row.read_ct });
           }
           continue;
@@ -67,6 +71,10 @@ export default {
           await ctx.supabaseAdmin.rpc("archive_document_ingestion_message", { message_id: row.msg_id });
           results.push({ messageId: row.msg_id, status: "archived", error: message });
         } else {
+          await ctx.supabaseAdmin.rpc("set_document_ingestion_visibility", {
+            message_id: row.msg_id,
+            visibility_seconds: Math.min(900, 30 * (2 ** Math.max(0, row.read_ct - 1))),
+          });
           results.push({ messageId: row.msg_id, status: "retry", error: message, readCount: row.read_ct });
         }
       }
