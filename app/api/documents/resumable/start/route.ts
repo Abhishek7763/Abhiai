@@ -2,6 +2,7 @@ import {NextRequest} from "next/server";
 import {getCurrentUser} from "@/lib/supabase/auth";
 import {createClient} from "@/lib/supabase/server";
 import {detectDocument} from "@/lib/documents/detector";
+import {ensureKnowledgeBucket} from "@/lib/documents/service";
 
 const BUCKET="abhiai-documents";
 export async function POST(request:NextRequest){
@@ -16,6 +17,7 @@ export async function POST(request:NextRequest){
     const detection=detectDocument(name,mimeType);if(!detection.supported)return Response.json({error:"Unsupported document format."},{status:400});
     const supabase=await createClient();
     if(workspaceId){const {data,error}=await supabase.from("knowledge_workspaces").select("id").eq("id",workspaceId).maybeSingle();if(error)throw new Error(error.message);if(!data)return Response.json({error:"Workspace not found or not accessible."},{status:403});}
+    await ensureKnowledgeBucket();
     const safe=name.replace(/[^a-zA-Z0-9._-]+/g,"_");
     const path=`${user.id}/${workspaceId??"personal"}/${crypto.randomUUID()}-${safe}`;
     const url=process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/$/,"");
