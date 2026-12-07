@@ -10,6 +10,7 @@ type AdminData = {
   routingRules: any[];
   health: any[];
   auditLogs: any[];
+  embeddingConfigs: any[];
 };
 
 const capabilities = ["chat", "reasoning", "coding", "vision", "image", "audio", "documents", "tools"];
@@ -77,6 +78,7 @@ export function AdminPanel({ email }: { email: string }) {
           <GroupMemberForm groups={data.groups} models={modelOptions} onCreate={create} />
           <RoutingForm groups={data.groups} onCreate={create} />
           <HealthForm models={modelOptions} onCreate={create} />
+          <EmbeddingConfigForm onCreate={create} />
         </div>
 
         <section className="mt-8 grid gap-5 lg:grid-cols-2">
@@ -86,6 +88,7 @@ export function AdminPanel({ email }: { email: string }) {
           <DataCard title="Routing rules" items={data.routingRules} render={(x) => x.name + " · priority " + x.priority} />
           <DataCard title="Model health" items={data.health} render={(x) => x.model_id + " · " + (x.healthy ? "healthy" : "unhealthy") + " · " + (x.latency_ms ?? "—") + "ms"} />
           <DataCard title="Audit log" items={data.auditLogs} render={(x) => x.action + " · " + new Date(x.created_at).toLocaleString()} />
+          <DataCard title="Embedding configurations" items={data.embeddingConfigs} render={(x) => x.name + " · " + x.model + " · " + (x.dimensions ?? "dimension pending")} />
         </section>
       </div>
     </main>
@@ -134,6 +137,19 @@ function RoutingForm({groups,onCreate}:{groups:any[];onCreate:(r:string,v:any)=>
 function HealthForm({models,onCreate}:{models:any[];onCreate:(r:string,v:any)=>void}) {
   const [modelId,setModelId]=useState(""); const [healthy,setHealthy]=useState("true"); const [latencyMs,setLatencyMs]=useState(""); const [errorRate,setErrorRate]=useState("0");
   return <Card title="Update model health"><div className="space-y-2"><select value={modelId} onChange={e=>setModelId(e.target.value)} className="w-full rounded-xl border border-white/10 bg-black px-3 py-2 text-sm"><option value="">Select model</option>{models.map(m=><option key={m.id} value={m.id}>{m.label}</option>)}</select><select value={healthy} onChange={e=>setHealthy(e.target.value)} className="w-full rounded-xl border border-white/10 bg-black px-3 py-2 text-sm"><option value="true">Healthy</option><option value="false">Unhealthy</option></select><Input value={latencyMs} onChange={setLatencyMs} placeholder="Latency ms" /><Input value={errorRate} onChange={setErrorRate} placeholder="Error rate 0–1" /><button onClick={()=>onCreate("health",{modelId,healthy:healthy==="true",latencyMs:latencyMs?Number(latencyMs):null,errorRate:Number(errorRate)})} className="rounded-xl bg-white px-4 py-2 text-sm text-black">Save health</button></div></Card>;
+}
+
+function EmbeddingConfigForm({onCreate}:{onCreate:(r:string,v:any)=>void}) {
+  const [name,setName]=useState("");const [baseUrl,setBaseUrl]=useState("");const [model,setModel]=useState("");const [secretRef,setSecretRef]=useState("");const [dimensions,setDimensions]=useState("");
+  return <Card title="Embedding model configuration"><div className="space-y-2">
+    <Input value={name} onChange={setName} placeholder="Embedding provider name" />
+    <Input value={baseUrl} onChange={setBaseUrl} placeholder="https://api.example.com/v1" />
+    <Input value={model} onChange={setModel} placeholder="embedding-model-id" />
+    <Input value={secretRef} onChange={setSecretRef} placeholder="ABHIAI_EMBEDDING_API_KEY_REF" />
+    <Input value={dimensions} onChange={setDimensions} placeholder="Dimensions (optional; validate first)" />
+    <p className="text-xs text-white/35">Store only the server environment reference. The raw embedding key never enters GitHub or the browser.</p>
+    <button onClick={()=>onCreate("embedding_config",{name,baseUrl,model,secretRef,dimensions:dimensions?Number(dimensions):null})} className="rounded-xl bg-white px-4 py-2 text-sm text-black">Save embedding config</button>
+  </div></Card>;
 }
 
 function DataCard({title,items,render}:{title:string;items:any[];render:(x:any)=>string}) {
