@@ -1,18 +1,16 @@
+import { getIntelligenceBudget, type TokenMode } from "./token-intelligence";
+
 export interface TokenBudget {
   maxInputTokens: number;
   maxOutputTokens: number;
+  reserveTokens: number;
 }
 
-export function getTokenBudget(complexity: "simple" | "normal" | "complex"): TokenBudget {
-  if (complexity === "simple") {
-    return { maxInputTokens: 3000, maxOutputTokens: 700 };
-  }
-
-  if (complexity === "normal") {
-    return { maxInputTokens: 8000, maxOutputTokens: 1400 };
-  }
-
-  return { maxInputTokens: 16000, maxOutputTokens: 2400 };
+export function getTokenBudget(
+  complexity: "simple" | "normal" | "complex",
+  mode: TokenMode = "balanced",
+): TokenBudget {
+  return getIntelligenceBudget(mode, complexity);
 }
 
 export function trimText(input: string, maxCharacters: number): string {
