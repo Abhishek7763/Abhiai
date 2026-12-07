@@ -104,6 +104,7 @@ export async function POST(request: NextRequest) {
       candidates[0].model.contextWindow,
     );
     let knowledgeContext = "";
+    let knowledgeSources: Array<{documentId:string;documentName:string;chunkIndex:number;similarity:number}> = [];
     try {
       const knowledge = await retrieveKnowledge({
         query: input,
@@ -113,6 +114,7 @@ export async function POST(request: NextRequest) {
         contextWindow: candidates[0].model.contextWindow,
       });
       knowledgeContext = knowledge.context;
+      knowledgeSources = knowledge.chunks.map((chunk:any)=>({documentId:String(chunk.document_id),documentName:String(chunk.document_name??"document"),chunkIndex:Number(chunk.chunk_index??0),similarity:Number(chunk.similarity??0)}));
     } catch {
       // Knowledge retrieval is optional; core chat must continue if the vector layer is unavailable.
     }
@@ -304,6 +306,7 @@ export async function POST(request: NextRequest) {
         "X-AbhiAI-Provider": selected.model.providerName,
         "X-AbhiAI-Adapter": selected.model.adapter,
         "X-AbhiAI-Route": selected.reason,
+        "X-AbhiAI-RAG-Sources": encodeURIComponent(JSON.stringify(knowledgeSources.slice(0,20))),
       },
     });
   } catch (error) {
