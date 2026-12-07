@@ -173,3 +173,21 @@ export async function retryKnowledgeDocument(id:string, userId:string){
     throw error;
   }
 }
+
+export async function listWorkspaceMembers(workspaceId:string,userId:string){
+  const supabase=await createClient();
+  const {data,error}=await supabase.from("knowledge_workspaces").select("id").eq("id",workspaceId).eq("owner_id",userId).maybeSingle();
+  if(error) throw new Error(error.message);
+  if(!data) throw new Error("Only the workspace owner can manage members.");
+  const {supabaseRest}=await import("@/lib/server/supabase-rest");
+  return supabaseRest({path:"knowledge_workspace_members?workspace_id=eq."+encodeURIComponent(workspaceId)+"&select=workspace_id,user_id,role,created_at&order=created_at.asc"});
+}
+
+export async function addWorkspaceMember(workspaceId:string,ownerId:string,memberId:string,role:"editor"|"viewer"){
+  const supabase=await createClient();
+  const {data,error}=await supabase.from("knowledge_workspaces").select("id").eq("id",workspaceId).eq("owner_id",ownerId).maybeSingle();
+  if(error) throw new Error(error.message);
+  if(!data) throw new Error("Only the workspace owner can manage members.");
+  const {supabaseRest}=await import("@/lib/server/supabase-rest");
+  return supabaseRest({path:"knowledge_workspace_members",method:"POST",body:{workspace_id:workspaceId,user_id:memberId,role}});
+}
