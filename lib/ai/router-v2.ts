@@ -11,7 +11,7 @@ type RoutingRuleRow = {
   id: string;
   name: string;
   enabled: boolean;
-  required_capabilities: string[];
+  required_capabilities: Capability[];
   preferred_group_id: string | null;
   max_input_tokens: number | null;
   max_output_tokens: number | null;
