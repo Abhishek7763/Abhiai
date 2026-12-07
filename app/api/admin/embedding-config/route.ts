@@ -5,7 +5,7 @@ import { requireAdmin } from "@/lib/supabase/auth";
 export async function GET(){try{await requireAdmin();return NextResponse.json({configs:await listEmbeddingConfigs()});}catch(error){return NextResponse.json({error:error instanceof Error?error.message:"Admin access denied."},{status:403});}}
 export async function POST(request:NextRequest){
   try{await requireAdmin();const body=await request.json();if(body.action==="validate"){
-    return NextResponse.json(await validateEmbeddingConfig({baseUrl:String(body.baseUrl),apiKey:String(body.apiKey),model:String(body.model)}));
+    return NextResponse.json(await validateEmbeddingConfig({baseUrl:String(body.baseUrl),secretRef:String(body.secretRef),model:String(body.model)}));
   }
   return NextResponse.json({data:await createEmbeddingConfig({
     name:String(body.name),baseUrl:String(body.baseUrl),model:String(body.model),secretRef:String(body.secretRef),
