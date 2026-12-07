@@ -58,7 +58,7 @@ export async function createProvider(input: {
   enabled?: boolean;
 }) {
   const { user } = await assertAdmin();
-  const result = await supabaseRest({
+  const result = await supabaseRest<Array<{ id: string }>>({
     path: "providers",
     method: "POST",
     body: {
@@ -80,7 +80,7 @@ export async function createProviderKey(input: {
   enabled?: boolean;
 }) {
   const { user } = await assertAdmin();
-  const result = await supabaseRest({
+  const result = await supabaseRest<Array<{ id: string }>>({
     path: "provider_keys",
     method: "POST",
     body: {
@@ -216,4 +216,74 @@ async function audit(
       metadata,
     },
   });
+}
+
+
+export async function updateAdminResource(resource: string, id: string, values: Record<string, unknown>) {
+  const { user } = await assertAdmin();
+  const allowed: Record<string, string> = {
+    provider: "providers",
+    provider_key: "provider_keys",
+    model: "models",
+    group: "model_groups",
+    routing_rule: "routing_rules",
+    health: "model_health",
+  };
+  const table = allowed[resource];
+  if (!table) throw new Error("Unsupported admin resource.");
+
+  const result = await supabaseRest({
+    path: table + "?id=eq." + encodeURIComponent(id),
+    method: "PATCH",
+    body: values,
+  });
+
+  await audit(user.id, resource + ".update", resource, id, values);
+  return result;
+}
+
+export async function deleteAdminResource(resource: string, id: string) {
+  const { user } = await assertAdmin();
+  const allowed: Record<string, string> = {
+    provider: "providers",
+    provider_key: "provider_keys",
+    model: "models",
+    group: "model_groups",
+    routing_rule: "routing_rules",
+    health: "model_health",
+  };
+  const table = allowed[resource];
+  if (!table) throw new Error("Unsupported admin resource.");
+
+  const result = await supabaseRest({
+    path: table + "?id=eq." + encodeURIComponent(id),
+    method: "DELETE",
+  });
+
+  await audit(user.id, resource + ".delete", resource, id);
+  return result;
+}
+
+export async function upsertHealth(input: {
+  modelId: string;
+  healthy: boolean;
+  latencyMs?: number | null;
+  errorRate?: number;
+}) {
+  const { user } = await assertAdmin();
+  const result = await supabaseRest<Array<{ model_id: string }>>({
+    path: "model_health",
+    method: "POST",
+    body: {
+      model_id: input.modelId,
+      healthy: input.healthy,
+      latency_ms: input.latencyMs ?? null,
+      error_rate: input.errorRate ?? 0,
+      last_checked_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    },
+    prefer: "resolution=merge-duplicates,return=representation",
+  });
+  await audit(user.id, "model_health.update", "model_health", input.modelId, input);
+  return result;
 }
