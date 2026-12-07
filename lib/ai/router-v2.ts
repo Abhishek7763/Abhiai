@@ -6,6 +6,7 @@ import { getRuntimeModels, type RuntimeModel } from "./provider-registry";
 
 type GroupRow = { id: string; slug: string; enabled: boolean };
 type MemberRow = { group_id: string; model_id: string; priority: number };
+type RouterSettingRow = { key: string; value: { max_retries?: number } };
 type HealthRow = {
   model_id: string;
   healthy: boolean;
@@ -31,7 +32,7 @@ export async function routeModels(
   preferredGroup = "abhi-default",
   limit = 4,
 ): Promise<RoutingDecision[]> {
-  const [models, groups, members, health] = await Promise.all([
+  const [models, groups, members, health, settings] = await Promise.all([
     getRuntimeModels(),
     supabaseRest<GroupRow[]>({
       path: "model_groups?enabled=eq.true&select=id,slug,enabled",
@@ -42,8 +43,12 @@ export async function routeModels(
     supabaseRest<HealthRow[]>({
       path: "model_health?select=model_id,healthy,latency_ms,error_rate",
     }),
+    supabaseRest<RouterSettingRow[]>({
+      path: "system_settings?key=eq.router&select=key,value",
+    }),
   ]);
 
+  const maxRetries = Math.max(0, Math.min(5, Number(settings[0]?.value?.max_retries ?? 2)));
   const group = groups.find((g) => g.slug === preferredGroup) ??
     groups.find((g) => g.slug === "abhi-default");
   const healthMap = new Map(health.map((h) => [h.model_id, h]));
@@ -77,7 +82,7 @@ export async function routeModels(
     ...globalCandidates.filter((candidate) => !seen.has(candidate.model.id)),
   ];
 
-  return ranked.slice(0, Math.max(1, limit)).map((candidate, index) => ({
+  return ranked.slice(0, Math.min(Math.max(1, limit), maxRetries + 1)).map((candidate, index) => ({
     model: candidate.model,
     reason: groupCandidates.length && index < groupCandidates.length
       ? `group:${preferredGroup}:rank:${index + 1}:capability+priority+health`
